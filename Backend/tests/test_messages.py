@@ -29,3 +29,20 @@ def test_task_time_template_fills_two_variables():
     assert len(whatsapp_variables("task_time", "A", "Call", None, AT, None)) == 2
     asks = consent_variables("task_time", "Satya Sai")
     assert len(asks) == 2 and "YES" in asks[0] and "*" not in asks[0]
+
+
+def test_the_scheduled_task_template_always_gets_exactly_two_values():
+    """memo_scheduled_task_update has {{1}} task and {{2}} date and time: whatever
+    MSG91_WHATSAPP_TEMPLATE_STYLE is set to, exactly 2 values go, in that order."""
+    from app.core.config import template_style
+    from app.integrations.messages import consent_variables
+
+    for configured in ("single", "detailed", "", "task_time", "DETAILED "):
+        style = template_style("memo_scheduled_task_update", configured)
+        assert style == "task_time"
+        values = whatsapp_variables(style, "Satya Sai", "Pay the bill", None, AT, "Asia/Kolkata")
+        assert len(values) == 2 and values[0] == "Pay the bill" and " at " in values[1]
+        assert len(consent_variables(style, "Satya")) == 2
+    # Other templates still follow the setting.
+    assert template_style("memo", "single") == "single"
+    assert template_style("some_other", " Detailed ") == "detailed"
