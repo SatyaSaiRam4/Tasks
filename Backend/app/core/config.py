@@ -126,7 +126,21 @@ MSG91_WHATSAPP_NAMESPACE = os.getenv("MSG91_WHATSAPP_NAMESPACE", "").strip()
 # The number of variables must match the approved template exactly, or
 # WhatsApp refuses every message ("number of localizable_params … does not
 # match").
-MSG91_WHATSAPP_TEMPLATE_STYLE = os.getenv("MSG91_WHATSAPP_TEMPLATE_STYLE", "single").strip().lower()
+# Templates whose layout is known: their style is used whatever
+# MSG91_WHATSAPP_TEMPLATE_STYLE says, so the number of values sent always
+# matches the approved template (otherwise WhatsApp refuses every message with
+# error 132000).
+KNOWN_TEMPLATE_STYLES = {"memo_scheduled_task_update": "task_time"}
+
+
+def template_style(template_name: str, configured: str) -> str:
+    """The layout to fill: the known one for a known template, else MSG91_WHATSAPP_TEMPLATE_STYLE."""
+    return KNOWN_TEMPLATE_STYLES.get(template_name.strip(), (configured or "single").strip().lower())
+
+
+MSG91_WHATSAPP_TEMPLATE_STYLE = template_style(
+    MSG91_WHATSAPP_TEMPLATE_NAME, os.getenv("MSG91_WHATSAPP_TEMPLATE_STYLE", "single")
+)
 
 # How often the reminder worker polls for due WhatsApp sends.
 REMINDER_POLL_SECONDS = int(os.getenv("REMINDER_POLL_SECONDS", "20"))
