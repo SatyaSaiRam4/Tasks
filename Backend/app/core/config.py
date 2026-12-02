@@ -145,6 +145,16 @@ MSG91_WHATSAPP_TEMPLATE_STYLE = template_style(
 # How often the reminder worker polls for due WhatsApp sends.
 REMINDER_POLL_SECONDS = int(os.getenv("REMINDER_POLL_SECONDS", "20"))
 
+# WhatsApp reminders with no limit: no free allowance to use up and no plan
+# needed (YES/STOP consent still applies to every number). On unless
+# WHATSAPP_UNLIMITED=false, which brings back 3 free, then the paid plan.
+WHATSAPP_UNLIMITED = os.getenv("WHATSAPP_UNLIMITED", "true").strip().lower() not in ("0", "false", "no")
+
+# Streak rewards for money (wallet points redeemed to a mobile number). Paused
+# unless REWARDS_ENABLED=true: streaks, points and badges keep working, only
+# redeeming is refused. Payouts already requested can still be settled by admins.
+REWARDS_ENABLED = os.getenv("REWARDS_ENABLED", "false").strip().lower() in ("1", "true", "yes")
+
 # ---------------------------------------------------------------------------
 # Public pages (/privacy, /account/delete): the contact address they show.
 # Use the same address as the developer contact on your app listing (APKPure, stores).

@@ -4,13 +4,26 @@ and marked by an admin."""
 
 from concurrent.futures import ThreadPoolExecutor
 
+import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import text
 
+from app.core import config
 from app.main import app
 from tests.conftest import register
 
 API = "/api/v1"
+
+
+@pytest.fixture(autouse=True)
+def rewards_on(request, monkeypatch):
+    """These tests are about redeeming: rewards on, except where a test says otherwise."""
+    monkeypatch.setattr(config, "REWARDS_ENABLED", "rewards_paused" not in request.fixturenames)
+
+
+@pytest.fixture
+def rewards_paused():
+    """Rewards for money paused (the default)."""
 
 
 def wallet(client, auth):
@@ -167,3 +180,14 @@ def test_admin_marks_a_payout_paid_once_and_rejecting_gives_points_back(client, 
     assert w["points_available"] == 1000  # the rejected 1000 came back
     mine = client.get(f"{API}/wallet/redemptions", headers=auth).json()
     assert {r["status"] for r in mine} == {"PAID", "REJECTED"}
+
+
+def test_paused_rewards_refuse_redeeming_but_keep_the_streak(client, auth, db, rewards_paused):
+    set_best_streak(client, auth, db, 500)
+    w = wallet(client, auth)
+    assert w["rewards_enabled"] is False
+    assert (w["best_streak"], w["points_available"]) == (500, 500)  # points still counted, nothing lost
+    res = redeem(client, auth, 500)
+    assert res.status_code == 409
+    assert "paused" in res.json()["error"]["message"]
+    assert wallet(client, auth)["points_available"] == 500

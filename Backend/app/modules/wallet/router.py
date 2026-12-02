@@ -58,6 +58,8 @@ class WalletOut(BaseModel):
     choices: list[ChoiceOut]
     milestones: list[MilestoneOut]
     redemptions: list[RedemptionOut]
+    # False while streak rewards for money are paused.
+    rewards_enabled: bool = True
 
 
 class RedeemIn(BaseModel):

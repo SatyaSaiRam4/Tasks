@@ -10,6 +10,7 @@ import { RealIcon } from '../../components/RealIcon';
 import { Sheet } from '../../components/Sheet';
 import { useGetMeQuery } from './usersApi';
 import { usePhotoActions } from './usePhotoActions';
+import { REWARDS_ENABLED } from '../../config/env';
 
 type Navigate = { navigate: (...args: unknown[]) => void };
 
@@ -64,7 +65,9 @@ export function ProfileMenu() {
 
         <ListGroup>
           <ListRow icon="search" title="Find a friend" subtitle="See their streaks by User ID" onPress={() => go('Discover')} />
-          <ListRow leading={<RealIcon name="wallet" size={38} />} title="Wallet" subtitle="Points and rewards" onPress={() => go('Wallet')} />
+          {REWARDS_ENABLED ? (
+            <ListRow leading={<RealIcon name="wallet" size={38} />} title="Wallet" subtitle="Points and rewards" onPress={() => go('Wallet')} />
+          ) : null}
           <ListRow icon="settings" title="Settings" subtitle="Account, privacy and alerts" onPress={() => go('Settings')} last />
         </ListGroup>
       </Sheet>

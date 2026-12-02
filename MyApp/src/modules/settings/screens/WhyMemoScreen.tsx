@@ -7,6 +7,7 @@ import { Card } from '../../../components/Card';
 import { Icon, type IconName } from '../../../components/Icon';
 import { BrandMark } from '../../../components/Brand';
 import { FadeIn } from '../../../components/Feedback';
+import { REWARDS_ENABLED } from '../../../config/env';
 
 /**
  * "Why Memo?": how Memo compares with a phone alarm and with typical to-do
@@ -37,7 +38,7 @@ const ROWS: Row[] = [
   { icon: 'clock', label: 'Rings loudly like an alarm, until you stop it', alarm: 'yes', todo: 'some', memo: 'yes' },
   { icon: 'target', label: 'Goals with small daily tasks', alarm: 'no', todo: 'yes', memo: 'yes' },
   { icon: 'flame', label: 'Streaks that keep you going', alarm: 'no', todo: 'some', memo: 'yes' },
-  { icon: 'wallet', label: 'Real money for your streaks', alarm: 'no', todo: 'no', memo: 'yes' },
+  ...(REWARDS_ENABLED ? [{ icon: 'wallet', label: 'Real money for your streaks', alarm: 'no', todo: 'no', memo: 'yes' } as Row] : []),
   { icon: 'message', label: 'Reminder on WhatsApp, to any number', alarm: 'no', todo: 'no', memo: 'yes' },
   { icon: 'lock', label: 'Private notes behind your own PIN', alarm: 'no', todo: 'some', memo: 'yes' },
 ];
@@ -105,7 +106,7 @@ function Diagram() {
         <BrandMark size={34} />
         <View style={styles.flex}>
           <Text style={styles.memoTitle}>Memo</Text>
-          <Text style={styles.memoText}>Reminds you on time · plans with daily tasks · streaks that earn rewards</Text>
+          <Text style={styles.memoText}>Reminds you on time · plans with daily tasks · {REWARDS_ENABLED ? 'streaks that earn rewards' : 'streaks and badges'}</Text>
         </View>
       </View>
     </Card>

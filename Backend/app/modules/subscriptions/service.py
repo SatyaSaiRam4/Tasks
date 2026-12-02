@@ -106,6 +106,8 @@ def usable_plan(db: Session, user_id: uuid.UUID, now: datetime) -> WhatsAppPlan 
 
 
 def can_send(db: Session, user_id: uuid.UUID) -> bool:
+    if config.WHATSAPP_UNLIMITED:
+        return True
     return free_used(db, user_id) < FREE_MESSAGES or usable_plan(db, user_id, _now()) is not None
 
 
@@ -118,7 +120,9 @@ def require_allowance(db: Session, user_id: uuid.UUID) -> None:
 def summary(db: Session, user: User) -> dict:
     now = _now()
     reconcile_recent(db, user)
-    used = min(free_used(db, user.id), FREE_MESSAGES)
+    unlimited = config.WHATSAPP_UNLIMITED
+    # While unlimited, nothing is used up (older apps then never say "used").
+    used = 0 if unlimited else min(free_used(db, user.id), FREE_MESSAGES)
     plan = open_plan(db, user.id)
     running = _running(plan, now)
     left = _left(plan) if running else 0
@@ -146,7 +150,9 @@ def summary(db: Session, user: User) -> dict:
         "plan_messages_used": plan.messages_used if plan else 0,
         "plan_starts_at": plan.starts_at if plan else None,
         "plan_expires_at": plan.expires_at if plan else None,
-        "purchase_required": used >= FREE_MESSAGES and left == 0,
+        "purchase_required": not unlimited and used >= FREE_MESSAGES and left == 0,
+        # WhatsApp reminders have no limit for now (the app shows no allowance).
+        "unlimited": unlimited,
         "payments_enabled": razorpay.is_configured(),
         "payments_mode": razorpay.mode(),
         "price_paise": PLAN_PRICE_PAISE,
@@ -175,7 +181,11 @@ def reserve(db: Session, reminder) -> tuple[WhatsAppUsage, bool]:
         return existing, True
     _lock_user(db, reminder.user_id)
     now = _now()
-    if free_used(db, reminder.user_id) < FREE_MESSAGES:
+    if config.WHATSAPP_UNLIMITED:
+        # No limit: the row is still kept (one per occurrence, so a retry never
+        # sends twice) but uses nothing up.
+        source, plan, counted, state = "FREE", None, False, "ATTEMPTED"
+    elif free_used(db, reminder.user_id) < FREE_MESSAGES:
         source, plan, counted, state = "FREE", None, True, "ATTEMPTED"
     else:
         plan = usable_plan(db, reminder.user_id, now)

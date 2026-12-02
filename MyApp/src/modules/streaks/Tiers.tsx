@@ -9,11 +9,12 @@ import { colors, font, gradients, radius, spacing, type as t } from '../../theme
 import { Sheet } from '../../components/Sheet';
 import { RealIcon } from '../../components/RealIcon';
 import { ProgressBar } from '../../components/Progress';
+import { REWARDS_ENABLED } from '../../config/env';
 
 /**
  * Premium streak tiers, earned by the best streak ever kept (so a broken
  * streak never takes a badge away). Diamond and Master match the wallet's
- * ₹10 and ₹20 rewards.
+ * ₹10 and ₹20 rewards (shown only while REWARDS_ENABLED).
  */
 export interface Tier {
   key: string;
@@ -29,8 +30,8 @@ export const TIERS: Tier[] = [
   { key: 'silver', name: 'Silver', days: 30, metal: ['#FFFFFF', '#B9C3CE', '#5F6975'] },
   { key: 'gold', name: 'Gold', days: 100, metal: ['#FFF3A8', '#E9B336', '#86560F'] },
   { key: 'platinum', name: 'Platinum', days: 250, metal: ['#EFFDFF', '#8FD6E3', '#2F6F80'] },
-  { key: 'diamond', name: 'Diamond', days: 500, metal: ['#E6F1FF', '#6AA4FF', '#2B2FB8'], reward: '₹10' },
-  { key: 'master', name: 'Master', days: 1000, metal: ['#FFE0F4', '#C24DFF', '#4E0C86'], reward: '₹20' },
+  { key: 'diamond', name: 'Diamond', days: 500, metal: ['#E6F1FF', '#6AA4FF', '#2B2FB8'], reward: REWARDS_ENABLED ? '₹10' : undefined },
+  { key: 'master', name: 'Master', days: 1000, metal: ['#FFE0F4', '#C24DFF', '#4E0C86'], reward: REWARDS_ENABLED ? '₹20' : undefined },
 ];
 
 /** How many tiers a best streak has earned. */

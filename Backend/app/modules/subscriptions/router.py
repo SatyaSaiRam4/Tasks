@@ -26,6 +26,8 @@ class PlanStatusOut(BaseModel):
     plan_starts_at: datetime | None
     plan_expires_at: datetime | None
     purchase_required: bool
+    # True while WhatsApp reminders have no limit (nothing to buy or count).
+    unlimited: bool = False
     payments_enabled: bool
     payments_mode: str
     price_paise: int

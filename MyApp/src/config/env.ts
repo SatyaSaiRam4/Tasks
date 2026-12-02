@@ -42,6 +42,14 @@ export const API_ORIGINS: string[] = __DEV__ && USE_LOCAL_API ? [LOCAL_API_ORIGI
  */
 export const PLAN_PURCHASE_ENABLED = false;
 
+/**
+ * Streak rewards for money (the Wallet: points redeemed for ₹10 / ₹20).
+ * Paused for now: the Wallet, "earn money" lines and badge rewards are
+ * hidden, and the server refuses redeeming. Streaks, points, missed-day
+ * minus points and badges work as always.
+ */
+export const REWARDS_ENABLED = false;
+
 /** Network request timeout, in milliseconds. */
 export const API_TIMEOUT_MS = 15000;
 

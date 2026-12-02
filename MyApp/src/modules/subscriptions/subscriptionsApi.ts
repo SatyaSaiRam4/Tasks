@@ -18,6 +18,8 @@ export interface WhatsAppPlan {
   plan_expires_at: string | null;
   /** Free ones used and nothing left on a plan: WhatsApp reminders need a plan. */
   purchase_required: boolean;
+  /** WhatsApp reminders have no limit for now: nothing to show or buy (older servers leave it out). */
+  unlimited?: boolean;
   /** False until Razorpay is set up on the server. */
   payments_enabled: boolean;
   payments_mode: 'test' | 'live';

@@ -57,6 +57,7 @@ import {
 } from '../../users/usersApi';
 import { usePhotoActions } from '../../users/usePhotoActions';
 import type { RootStackParamList } from '../../../navigation/RootNavigator';
+import { PLAN_PURCHASE_ENABLED } from '../../../config/env';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
@@ -265,7 +266,9 @@ export function SettingsScreen() {
         {toggle('notify_reminders', 'Reminders', 'Your date & time reminders', false, 'bell')}
         {toggle('notify_streak_warnings', 'Streak warnings', 'At 8 PM if today’s tasks aren’t done', false, 'flame')}
         {toggle('notify_achievements', 'Achievements', 'When you unlock something', false, 'award')}
-        <ListRow icon="message" title="WhatsApp plan" subtitle="3 free WhatsApp reminders, then ₹30 for 100" onPress={() => navigation.navigate('WhatsAppPlan')} />
+        {PLAN_PURCHASE_ENABLED ? (
+          <ListRow icon="message" title="WhatsApp plan" subtitle="3 free WhatsApp reminders, then ₹30 for 100" onPress={() => navigation.navigate('WhatsAppPlan')} />
+        ) : null}
         <ListRow icon="clock" title="Exact alarms" subtitle="Allow on-time delivery on Android 12+" onPress={() => openExactAlarmSettings().catch(() => undefined)} last />
       </ListGroup>
 

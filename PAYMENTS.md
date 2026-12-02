@@ -5,6 +5,15 @@ rewards (by hand). Read with [PROJECT.md](PROJECT.md). **Status: built and
 tested in Razorpay test mode only. No live payments until the Razorpay account
 is activated (Video KYC) and the Google Play billing decision below is made.**
 
+> **Paused for now (December 2026).** WhatsApp reminders have **no limit**: no
+> free allowance, no plan (server `WHATSAPP_UNLIMITED`, on by default; set it
+> to `false` to bring back 3 free, then the plan). YES/STOP consent still
+> applies to every number. **Streak rewards for money are paused**: the server
+> refuses redeeming (`REWARDS_ENABLED`, off by default) and the app hides the
+> Wallet, "earn money" lines and badge rewards (`REWARDS_ENABLED` in
+> `MyApp/src/config/env.ts`). Streaks, points, missed-day −1 and badges work
+> as before; points keep counting, so nothing is lost when rewards return.
+
 ## Contents
 
 1. [Rules](#1-rules)

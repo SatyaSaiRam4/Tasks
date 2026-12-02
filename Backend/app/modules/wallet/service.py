@@ -18,7 +18,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.core import timeutil
+from app.core import config, timeutil
 from app.modules.auth.models import User
 from app.modules.streaks import engine
 from app.modules.streaks.models import StreakState
@@ -76,6 +76,8 @@ def summary(db: Session, user: User) -> dict:
             {"days": d, "amount": p // POINTS_PER_RUPEE, "points": p, "reached": best >= d} for d, p in MILESTONES
         ],
         "redemptions": redemptions,
+        # False while streak rewards for money are paused (redeeming is refused).
+        "rewards_enabled": config.REWARDS_ENABLED,
     }
 
 
@@ -101,6 +103,10 @@ def redeem(
     db: Session, user: User, phone: str, points: int | None = None, amount: int | None = None, request_id: str | None = None
 ) -> tuple[WalletRedemption, bool]:
     """Spends 500 or 1000 points. Returns (redemption, created_now)."""
+    if not config.REWARDS_ENABLED:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "Streak rewards are paused for now. Your streak, points and badges are kept."
+        )
     points = _points_for(points, amount)
     rupees = dict(CHOICES)[points]
 
