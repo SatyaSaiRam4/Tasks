@@ -29,6 +29,7 @@ import { meloMood, satyaMessage } from '../../satya/messages';
 import { useAppSelector } from '../../../app/hooks';
 import { selectIsNewUser } from '../../auth/authSlice';
 import type { MainTabParamList, RootStackParamList } from '../../../navigation/RootNavigator';
+import { REWARDS_ENABLED } from '../../../config/env';
 
 type Nav = CompositeNavigationProp<
   BottomTabNavigationProp<MainTabParamList, 'HomeTab'>,
@@ -218,7 +219,7 @@ export function DashboardScreen() {
 
 const MAX_TILES = 6;
 
-/** The streak card: today's points, the animated flame with the total, the best; then the wallet hint. */
+/** The streak card: today's points, the animated flame with the total, the best; then the wallet hint (while rewards are on). */
 function StreakHero({
   count,
   best,
@@ -253,11 +254,13 @@ function StreakHero({
       <View style={styles.badges}>
         <BadgeStrip best={best} size={28} labels="hero" reveal={reveal} onRevealed={onRevealed} />
       </View>
-      <Pressable onPress={onWallet} style={({ pressed }) => [styles.quote, pressed && styles.pressed]} accessibilityRole="button" accessibilityLabel="Earn money with streaks. Open Wallet.">
-        <RealIcon name="coin" size={20} />
-        <Text style={styles.quoteText}>Earn money with streaks</Text>
-        <Icon name="chevron-right" size={14} color={colors.heroTextTertiary} />
-      </Pressable>
+      {REWARDS_ENABLED ? (
+        <Pressable onPress={onWallet} style={({ pressed }) => [styles.quote, pressed && styles.pressed]} accessibilityRole="button" accessibilityLabel="Earn money with streaks. Open Wallet.">
+          <RealIcon name="coin" size={20} />
+          <Text style={styles.quoteText}>Earn money with streaks</Text>
+          <Icon name="chevron-right" size={14} color={colors.heroTextTertiary} />
+        </Pressable>
+      ) : null}
     </Card>
   );
 }

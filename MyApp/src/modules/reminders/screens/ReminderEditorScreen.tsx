@@ -208,10 +208,10 @@ export function ReminderEditorScreen() {
           <View style={styles.mtLg}>
             <TextField label="WhatsApp number" value={number} onChangeText={setNumber} placeholder="9876543210" keyboardType="phone-pad" />
             {/^\+\d{8,15}$/.test(normalizeWhatsapp(number)) ? <WhatsAppVerify phone={normalizeWhatsapp(number)} onStatus={setWaStatus} /> : null}
-            {plan.data ? (
+            {plan.data && !plan.data.unlimited ? (
               <Text style={[styles.allowance, plan.data.purchase_required && { color: colors.warning }]}>{allowanceLine(plan.data)}</Text>
             ) : null}
-            {plan.data?.purchase_required || needsPlan ? (
+            {(plan.data?.purchase_required || needsPlan) && !plan.data?.unlimited ? (
               <Button
                 label="See the WhatsApp plan"
                 icon="message"

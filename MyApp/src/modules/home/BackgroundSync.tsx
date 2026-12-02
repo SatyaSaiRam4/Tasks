@@ -16,6 +16,7 @@ import { useListRemindersQuery } from '../reminders/remindersApi';
 import { walletApi } from '../wallet/walletApi';
 import { updateWidget } from '../../widget';
 import { streaksApi } from '../streaks/streaksApi';
+import { REWARDS_ENABLED } from '../../config/env';
 
 function planned(agenda: Agenda | undefined): PlannedAction[] {
   if (!agenda) return [];
@@ -50,7 +51,7 @@ export function BackgroundSync() {
   const prefetchWallet = walletApi.usePrefetch('getWallet');
   const prefetchStreak = streaksApi.usePrefetch('getStreak');
   useEffect(() => {
-    prefetchWallet(undefined, { ifOlderThan: 300 });
+    if (REWARDS_ENABLED) prefetchWallet(undefined, { ifOlderThan: 300 });
     prefetchStreak(undefined, { ifOlderThan: 300 });
   }, [prefetchWallet, prefetchStreak]);
 

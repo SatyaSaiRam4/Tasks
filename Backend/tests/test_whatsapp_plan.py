@@ -27,6 +27,12 @@ OTHER_PHONE = "+919811112222"
 # ------------------------------------------------------------------ helpers
 
 
+@pytest.fixture(autouse=True)
+def limited(monkeypatch):
+    """These tests are about the allowance: run them with the limit on."""
+    monkeypatch.setattr(config, "WHATSAPP_UNLIMITED", False)
+
+
 @pytest.fixture
 def payments(monkeypatch):
     """Razorpay in test mode, with its API replaced by a fake that remembers orders and payments."""
@@ -418,3 +424,38 @@ def test_admins_see_payments_and_plans(client, auth, payments, db):
     assert paid[0]["provider_payment_id"] == "pay_T00001"
     plan = client.get(f"{API}/admin/whatsapp-plans", headers=boss).json()[0]
     assert (plan["messages_total"], plan["messages_used"], plan["active"]) == (100, 0, True)
+
+
+# ---------------------------------------------------------------- unlimited
+
+
+def test_unlimited_sends_every_reminder_to_a_number_that_said_yes(client, auth, db, run_worker, monkeypatch):
+    monkeypatch.setattr(config, "WHATSAPP_UNLIMITED", True)
+    allow(db, ALEX_PHONE)
+    ids = [reminder(client, auth).json()["id"] for _ in range(5)]  # more than the 3 free ones
+    for rid in ids:
+        make_due(db, rid)
+    run_worker()
+    assert run_worker.sent == [ALEX_PHONE] * 5
+    assert all(wa_status(db, rid) == "SENT" for rid in ids)
+    assert all(counted is False for _, _, counted in usage_rows(db))  # nothing used up
+    s = status(client, auth)
+    assert (s["unlimited"], s["purchase_required"], s["free_used"]) == (True, False, 0)
+    # A retry of a sent one never sends again.
+    run_worker()
+    assert len(run_worker.sent) == 5
+
+
+def test_unlimited_still_needs_yes_and_respects_stop(client, auth, db, run_worker, monkeypatch):
+    monkeypatch.setattr(config, "WHATSAPP_UNLIMITED", True)
+    # A number that hasn't replied YES can't be used, limit or not.
+    refused = reminder(client, auth)
+    assert refused.status_code == 409 and "YES" in refused.json()["error"]["message"]
+    # A number that said YES, then STOP before the reminder was due: not sent.
+    allow(db, ALEX_PHONE)
+    rid = reminder(client, auth).json()["id"]
+    db.execute(text("UPDATE whatsapp_contacts SET status = 'STOPPED' WHERE phone = :p"), {"p": ALEX_PHONE})
+    db.commit()
+    make_due(db, rid)
+    run_worker()
+    assert run_worker.sent == []

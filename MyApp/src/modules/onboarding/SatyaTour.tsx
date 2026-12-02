@@ -10,6 +10,7 @@ import { selectCurrentUser } from '../auth/authSlice';
 import { useCompleteOnboardingMutation } from '../users/usersApi';
 import { SatyaModel, SatyaOrb, type SatyaGesture } from '../satya/SatyaModel';
 import type { MainTabParamList } from '../../navigation/RootNavigator';
+import { REWARDS_ENABLED } from '../../config/env';
 
 interface Step {
   tab: keyof MainTabParamList;
@@ -44,12 +45,16 @@ const STEPS: Step[] = [
     text: 'Finish every task of a plan today = +1 streak. Finish 3 plans = +3. A plan you miss = −1.',
     gesture: 'hop',
   },
-  {
-    tab: 'HomeTab',
-    title: () => '5. Streaks earn rewards',
-    text: 'Keep your streak growing and you can earn real money.',
-    gesture: 'cheer',
-  },
+  ...(REWARDS_ENABLED
+    ? [
+        {
+          tab: 'HomeTab',
+          title: () => '5. Streaks earn rewards',
+          text: 'Keep your streak growing and you can earn real money.',
+          gesture: 'cheer',
+        } as const,
+      ]
+    : []),
   {
     tab: 'RemindersTab',
     title: () => 'Reminders and alarms',
