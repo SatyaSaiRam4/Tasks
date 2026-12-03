@@ -145,6 +145,14 @@ MSG91_WHATSAPP_TEMPLATE_STYLE = template_style(
 # How often the reminder worker polls for due WhatsApp sends.
 REMINDER_POLL_SECONDS = int(os.getenv("REMINDER_POLL_SECONDS", "20"))
 
+# The server keeps itself awake: every SELF_PING_MINUTES it calls its own
+# public address, so Render's free plan never puts it to sleep (a sleeping
+# server misses MSG91's WhatsApp replies: the YES/STOP never arrives, and
+# MSG91 pauses the webhook after failures). Render sets RENDER_EXTERNAL_URL
+# itself; SELF_PING_URL overrides it, and an empty value turns this off.
+SELF_PING_URL = os.getenv("SELF_PING_URL", os.getenv("RENDER_EXTERNAL_URL", "")).strip().rstrip("/")
+SELF_PING_MINUTES = int(os.getenv("SELF_PING_MINUTES", "10"))
+
 # WhatsApp reminders with no limit: no free allowance to use up and no plan
 # needed (YES/STOP consent still applies to every number). On unless
 # WHATSAPP_UNLIMITED=false, which brings back 3 free, then the paid plan.

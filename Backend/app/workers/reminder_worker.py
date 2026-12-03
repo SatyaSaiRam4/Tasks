@@ -18,7 +18,13 @@ from datetime import UTC, datetime, timedelta
 from apscheduler.schedulers.background import BackgroundScheduler
 from sqlalchemy import select
 
-from app.core.config import MSG91_WHATSAPP_TEMPLATE_STYLE, REMINDER_POLL_SECONDS, STREAK_FINALIZE_MINUTES
+from app.core.config import (
+    MSG91_WHATSAPP_TEMPLATE_STYLE,
+    REMINDER_POLL_SECONDS,
+    SELF_PING_MINUTES,
+    SELF_PING_URL,
+    STREAK_FINALIZE_MINUTES,
+)
 from app.db.session import SessionLocal
 from app.integrations.messages import whatsapp_variables
 from app.integrations.msg91 import ACCEPTED, is_configured, send_template
@@ -88,6 +94,17 @@ def _poll_due_reminders() -> None:
         db.close()
 
 
+def _self_ping() -> None:
+    """Calls this server's own public address so Render doesn't put it to sleep."""
+    import urllib.request
+
+    try:
+        with urllib.request.urlopen(f"{SELF_PING_URL}/health/live", timeout=30) as res:
+            res.read()
+    except (OSError, ValueError) as exc:  # unreachable, timeout, HTTP error: just log it
+        logger.warning("Keep-awake ping failed: %s", exc)
+
+
 def _daily_cleanup() -> None:
     from app.modules.maintenance.service import run_cleanup
 
@@ -142,6 +159,10 @@ def start_reminder_worker() -> None:
     )
     # 20:30 UTC is 02:00 in India.
     _scheduler.add_job(_daily_cleanup, "cron", hour=20, minute=30, id="daily_cleanup", max_instances=1)
+    if SELF_PING_URL:
+        _scheduler.add_job(
+            _self_ping, "interval", minutes=max(SELF_PING_MINUTES, 1), id="self_ping", max_instances=1, coalesce=True
+        )
     _scheduler.start()
 
 

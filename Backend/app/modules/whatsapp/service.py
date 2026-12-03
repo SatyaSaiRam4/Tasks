@@ -40,9 +40,10 @@ from .models import ContactStatus, WhatsAppAutoReply, WhatsAppContact, WhatsAppI
 # request expires and the user asks again (3 times a day at most: see the
 # router). STOP always works.
 ANSWER_WINDOW = timedelta(minutes=1)
-# A YES that MSG91 delivers late still counts up to this long after the ask
-# (the app shows the 1-minute countdown; the network can be slower).
-LATE_GRACE = timedelta(minutes=10)
+# A YES still counts up to this long after the ask: people reply when they
+# see the message, often well after the app's 1-minute countdown, and MSG91
+# can deliver late. The app keeps checking, so it turns green when it comes.
+LATE_GRACE = timedelta(days=7)
 # After this many refusals within a day, the number can't be asked again until the day is over.
 MAX_REFUSALS = 3
 REFUSAL_PERIOD = timedelta(hours=24)
@@ -180,7 +181,7 @@ def handle_inbound(db: Session, sender: str | None, text: str | None) -> str:
         return "ignored: not YES or STOP"
     status_ = ContactStatus.STOPPED if kind == "STOP" else ContactStatus.VERIFIED
     contact = db.get(WhatsAppContact, phone)
-    # A YES to an ask counts up to 10 minutes after it (MSG91 can be slow); a
+    # A YES to an ask counts up to 7 days after it (people reply late); a
     # YES the owner sends to a stopped number turns it back on.
     if (
         kind == "YES"
@@ -188,7 +189,7 @@ def handle_inbound(db: Session, sender: str | None, text: str | None) -> str:
         and contact.status == ContactStatus.PENDING
         and (contact.asked_at is None or utc_now() - contact.asked_at > LATE_GRACE)
     ):
-        return "ignored: answered more than 10 minutes after the ask"
+        return "ignored: answered more than 7 days after the ask"
     if kind == "YES" and contact is not None and contact.status == ContactStatus.VERIFIED:
         return "verified (already)"
     if contact is None:
