@@ -102,7 +102,7 @@ export function WhatsAppVerify({ phone, onStatus }: { phone: string; onStatus: (
   return (
     <View>
       {status === 'EXPIRED' ? (
-        <Note icon="clock" tone={colors.warning} text="No answer within 1 minute." />
+        <Note icon="clock" tone={colors.warning} text="No answer yet. It turns green as soon as they reply YES." />
       ) : (
         <Note icon="shield" tone={colors.warning} text="They need to reply YES on WhatsApp first." />
       )}

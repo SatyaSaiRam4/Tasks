@@ -58,6 +58,12 @@ def contact_status(phone: str = Query(...), current_user: User = Depends(get_cur
     return service.describe(db, normalized)
 
 
+@router.get("/inbound")
+def inbound_check() -> dict:
+    """Answers a plain GET, so a provider checking the webhook address sees it's up."""
+    return {"ok": True}
+
+
 @router.post("/inbound")
 async def inbound(request: Request, background: BackgroundTasks, token: str = Query(default=""), db: Session = Depends(get_db)):
     """MSG91 (Webhook (New), event "On Inbound Report Received") forwards

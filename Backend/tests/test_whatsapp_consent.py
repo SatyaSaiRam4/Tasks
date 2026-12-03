@@ -86,7 +86,7 @@ def test_inbound_reads_every_msg91_shape():
     assert wa.classify("STOP") == "STOP" and wa.classify("who is this") is None
 
 
-def test_a_late_thumbs_up_counts_for_10_minutes_then_not(client, auth, monkeypatch, clock):
+def test_a_late_yes_counts_for_7_days_then_not(client, auth, monkeypatch, clock):
     monkeypatch.setattr(wa, "is_configured", lambda: True)
     monkeypatch.setattr(wa, "send_whatsapp_reminder", lambda phone, variables: True)
     monkeypatch.setattr(wa_router, "MSG91_INBOUND_SECRET", "s3cret")
@@ -96,11 +96,16 @@ def test_a_late_thumbs_up_counts_for_10_minutes_then_not(client, auth, monkeypat
     # The app's 1-minute countdown is over, but a 👍 MSG91 delivers late still counts.
     assert client.get(f"{API}/whatsapp/status", params={"phone": PHONE}, headers=auth).json()["status"] == "EXPIRED"
     assert _inbound(client, "919876543210", "👍") == ["verified"]
-    # Much later (another ask, then 11 minutes): no longer.
+    # Hours later (another ask, then 5 hours): still counts, the friend just saw it.
     client.post(f"{API}/whatsapp/inbound?token=s3cret", json={"customerNumber": "919876543210", "text": "STOP"})
     client.post(f"{API}/whatsapp/verify", json={"phone": PHONE}, headers=auth)
-    clock.advance(minutes=11)
-    assert _inbound(client, "919876543210", "👍") == ["ignored: answered more than 10 minutes after the ask"]
+    clock.advance(hours=5)
+    assert _inbound(client, "919876543210", "YES") == ["verified"]
+    # Much later (another ask, then 8 days): no longer.
+    client.post(f"{API}/whatsapp/inbound?token=s3cret", json={"customerNumber": "919876543210", "text": "STOP"})
+    client.post(f"{API}/whatsapp/verify", json={"phone": PHONE}, headers=auth)
+    clock.advance(days=8)
+    assert _inbound(client, "919876543210", "👍") == ["ignored: answered more than 7 days after the ask"]
     # Asking again opens a new window; a 👎 refuses (STOP).
     assert client.post(f"{API}/whatsapp/verify", json={"phone": PHONE}, headers=auth).json()["status"] == "PENDING"
     assert _inbound(client, "919876543210", "👎") == ["stopped"]
@@ -231,3 +236,37 @@ def test_a_reply_delivered_to_both_servers_is_handled_once(client, auth, monkeyp
     assert len(texts) == 1  # one automatic answer
     # A new message (new id) with the same words is handled as usual.
     assert client.post(f"{API}/whatsapp/inbound?token=s3cret", json=delivery("wamid.STOP0000003", "STOP")).json()["results"] == ["stopped"]
+
+
+def test_the_server_pings_itself_to_stay_awake(monkeypatch):
+    import urllib.request
+
+    from app.workers import reminder_worker as worker
+
+    called = []
+
+    class Answer:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def read(self):
+            return b"{}"
+
+    monkeypatch.setattr(worker, "SELF_PING_URL", "https://memo.example.com")
+    monkeypatch.setattr(urllib.request, "urlopen", lambda url, timeout: called.append(url) or Answer())
+    worker._self_ping()
+    assert called == ["https://memo.example.com/health/live"]
+
+    # A failed ping is only logged: it never breaks the worker.
+    def down(url, timeout):
+        raise OSError("unreachable")
+
+    monkeypatch.setattr(urllib.request, "urlopen", down)
+    worker._self_ping()
+
+
+def test_the_webhook_address_answers_a_plain_check(client):
+    assert client.get(f"{API}/whatsapp/inbound").json() == {"ok": True}
