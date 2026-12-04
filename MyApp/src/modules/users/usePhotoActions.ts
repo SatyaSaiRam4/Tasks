@@ -10,7 +10,8 @@ export function usePhotoActions() {
 
   const change = async () => {
     try {
-      const picked = await pickPhoto();
+      // Shown at most about 84 points wide (about 250 px): 400 px stays sharp at about 30 KB.
+      const picked = await pickPhoto({ maxSide: 400, quality: 0.7 });
       if (!picked) return;
       await upload(picked).unwrap();
       Toast.success('Photo updated', 1.2);

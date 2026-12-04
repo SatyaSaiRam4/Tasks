@@ -461,3 +461,34 @@ def test_finalizing_from_many_requests_at_once_never_duplicates_a_day(client, au
     assert errors == []
     days = db.execute(text("SELECT record_date, count(*) FROM daily_records GROUP BY record_date HAVING count(*) > 1")).all()
     assert days == []
+
+
+def test_cleanup_removes_dead_sessions_codes_and_old_whatsapp_records(client, auth, clock, monkeypatch, db):
+    from datetime import UTC, datetime
+
+    from app.core import config
+
+    monkeypatch.setattr(config, "CRON_SECRET", "s3cret")
+    clock.set(datetime.now(UTC))  # the rows below are dated by the database's real clock
+    uid = db.execute(text("SELECT id FROM users WHERE email = 'alex@example.com'")).scalar()
+    old = "now() - interval '40 days'"
+    db.execute(text(f"""INSERT INTO refresh_sessions (id, user_id, token_hash, expires_at, revoked_at, created_at) VALUES
+        (gen_random_uuid(), :u, 'replaced', now() + interval '20 days', {old}, {old}),
+        (gen_random_uuid(), :u, 'expired', {old}, NULL, {old})"""), {"u": uid})
+    db.execute(text(f"""INSERT INTO password_reset_codes (id, user_id, code_hash, expires_at, attempts, created_at)
+        VALUES (gen_random_uuid(), :u, 'x', {old}, 0, {old})"""), {"u": uid})
+    db.execute(text(f"""INSERT INTO whatsapp_usage (id, user_id, source, idempotency_key, status, counted, created_at, updated_at) VALUES
+        (gen_random_uuid(), :u, 'FREE', 'old-unlimited', 'ACCEPTED', false, {old}, {old}),
+        (gen_random_uuid(), :u, 'FREE', 'old-counted', 'ACCEPTED', true, {old}, {old}),
+        (gen_random_uuid(), :u, 'FREE', 'recent', 'ACCEPTED', false, now(), now())"""), {"u": uid})
+    db.commit()
+
+    res = client.post(f"{API}/maintenance/cleanup", headers={"X-Cron-Secret": "s3cret"})
+    assert res.status_code == 200, res.text
+    body = res.json()
+    assert body["sessions_deleted"] == 2 and body["codes_deleted"] >= 1 and body["whatsapp_records_deleted"] == 1
+    keys = sorted(db.execute(text("SELECT idempotency_key FROM whatsapp_usage")).scalars())
+    assert keys == ["old-counted", "recent"]  # what counts toward the allowance stays
+    # The current sign-in is untouched.
+    assert client.get(f"{API}/users/me", headers=auth).status_code == 200
+    assert db.execute(text("SELECT count(*) FROM refresh_sessions WHERE user_id = :u"), {"u": uid}).scalar() >= 1
