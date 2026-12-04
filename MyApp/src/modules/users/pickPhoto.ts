@@ -7,11 +7,16 @@ export type PickedPhoto = { uri: string; type: string; name: string };
 
 /**
  * Lets the user choose a photo from the gallery (or take one with the
- * camera), resized to `maxSide` pixels. Returns null if they cancel; throws
+ * camera), resized to `maxSide` pixels and saved as JPEG at `quality`, so it
+ * uploads fast and takes little room on the server. Returns null if they cancel; throws
  * a readable message if the photo can't be used.
  */
-export async function pickPhoto({ maxSide = 800, camera = false }: { maxSide?: number; camera?: boolean } = {}): Promise<PickedPhoto | null> {
-  const options: ImageLibraryOptions = { mediaType: 'photo', selectionLimit: 1, maxWidth: maxSide, maxHeight: maxSide, quality: 0.8 };
+export async function pickPhoto({
+  maxSide = 800,
+  quality = 0.8,
+  camera = false,
+}: { maxSide?: number; quality?: number; camera?: boolean } = {}): Promise<PickedPhoto | null> {
+  const options: ImageLibraryOptions = { mediaType: 'photo', selectionLimit: 1, maxWidth: maxSide, maxHeight: maxSide, quality: quality as ImageLibraryOptions['quality'] };
   const result = camera ? await launchCamera({ ...options, saveToPhotos: false }) : await launchImageLibrary(options);
   if (result.didCancel) return null;
   if (result.errorCode) {

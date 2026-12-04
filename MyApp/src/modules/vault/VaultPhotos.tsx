@@ -94,7 +94,7 @@ export function VaultPhotos({
     setChoosing(false);
     try {
       // The gallery and camera leave the app for a moment; that mustn't lock the Vault.
-      const photo = await keepVaultOpenWhile(() => pickPhoto({ maxSide: 1600, camera }));
+      const photo = await keepVaultOpenWhile(() => pickPhoto({ maxSide: 1280, quality: 0.7, camera }));
       if (photo) onAdd(photo);
     } catch (err) {
       Toast.fail(err instanceof Error ? err.message : 'Could not add this photo.', 2);
