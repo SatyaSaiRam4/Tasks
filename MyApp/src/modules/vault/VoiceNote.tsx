@@ -11,6 +11,13 @@ import { keepVaultOpenWhile, touchVault } from './VaultAutoLock';
 
 /** Longest recording, in seconds (the server accepts about 4 MB). */
 const MAX_SECONDS = 4 * 60;
+/**
+ * Recorded for speech, not music: mono AAC at 32 kbps, 22 kHz (clear voice,
+ * about 0.24 MB a minute, so 4 minutes is about 1 MB). The library's default
+ * is stereo at 192 kbps (about 1.4 MB a minute), which made long notes
+ * bigger than the server accepts and filled the database fast.
+ */
+const SPEECH = { AudioQuality: 'low', AudioChannels: 1, AudioSamplingRate: 22050, AudioEncodingBitRate: 32000 } as const;
 
 export interface Recording {
   uri: string;
@@ -136,7 +143,7 @@ export function VoiceNote({
         touchVault(); // recording counts as using the Vault
         if (secs >= MAX_SECONDS) stopRecording();
       });
-      await sound.startRecorder();
+      await sound.startRecorder(undefined, SPEECH);
       setState('recording');
     } catch {
       Toast.fail('Could not start recording.', 2);
