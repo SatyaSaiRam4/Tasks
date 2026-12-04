@@ -141,6 +141,13 @@ android {
     }
 }
 
+// react-native-razorpay's checkout asks for the newest standard-core
+// ("latest.integration"), which makes every build look it up online: a short
+// network blip then fails the build. Pinned to the version in use.
+configurations.all {
+    resolutionStrategy.force "com.razorpay:standard-core:1.7.23"
+}
+
 dependencies {
     // The version of react-native is set by the React Native Gradle Plugin
     implementation("com.facebook.react:react-android")

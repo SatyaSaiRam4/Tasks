@@ -220,7 +220,7 @@ function UnlockedVault() {
           ) : !shown.length ? (
             <EmptyState
               compact
-              icon={showDeleted ? 'trash' : 'lock'}
+              icon={showDeleted ? 'bin' : 'lock'}
               title={showDeleted ? 'Nothing deleted' : query ? 'No notes found' : mode === 'date' ? 'No notes this day' : 'No notes yet'}
               message={showDeleted || query ? undefined : 'Only you can open them, with your PIN.'}
               actionLabel={showDeleted || query ? undefined : 'New note'}

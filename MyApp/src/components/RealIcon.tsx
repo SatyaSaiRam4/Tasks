@@ -5,7 +5,7 @@ import Svg, { Circle, Defs, Ellipse, LinearGradient, Path, RadialGradient, Rect,
  * Full-colour, shaded icons for the places that deserve a "real" object
  * rather than a line drawing: the streak flame, the wallet coin, the
  * reminder bell, a category's target, the trophy, the vault lock, and the
- * home, profile and wallet of the navigation, and the Vault's dustbin. They
+ * home, profile and wallet of the navigation, and the Vault's recycle bin. They
  * are self-coloured, so they read the same on the dark and light themes.
  */
 export type RealIconName = 'flame' | 'coin' | 'bell' | 'target' | 'trophy' | 'lock' | 'home' | 'user' | 'wallet' | 'check' | 'bin';
@@ -139,21 +139,22 @@ export function RealIcon({ name, size = 28 }: { name: RealIconName; size?: numbe
         <>
           <Defs>
             <LinearGradient id={`d${id}`} x1="0" y1="0" x2="1" y2="0">
-              <Stop offset="0" stopColor="#7E8A99" />
-              <Stop offset="0.45" stopColor="#C9D2DC" />
-              <Stop offset="1" stopColor="#6B7685" />
+              <Stop offset="0" stopColor="#5D8FD6" />
+              <Stop offset="0.45" stopColor="#A9C8F2" />
+              <Stop offset="1" stopColor="#4A78BC" />
             </LinearGradient>
             <LinearGradient id={`dl${id}`} x1="0" y1="0" x2="0" y2="1">
-              <Stop offset="0" stopColor="#D7DEE6" />
-              <Stop offset="1" stopColor="#8995A4" />
+              <Stop offset="0" stopColor="#C7DBF6" />
+              <Stop offset="1" stopColor="#6F98D2" />
             </LinearGradient>
           </Defs>
-          {/* A dustbin: lid with a handle, a tapered body with ridges. */}
-          <Rect x="19" y="4" width="10" height="5" rx="2.2" fill="none" stroke="#8995A4" strokeWidth={2.4} />
-          <Rect x="7" y="8" width="34" height="6" rx="3" fill={g('dl')} />
-          <Path d="M10 16h28l-2.6 25a4 4 0 0 1-4 3.6H16.6a4 4 0 0 1-4-3.6z" fill={g('d')} />
-          <Path d="M18 21l.8 18M24 21v18M30 21l-.8 18" stroke="#5B6573" strokeWidth={2.2} strokeLinecap="round" opacity={0.75} />
-          <Rect x="9" y="9.2" width="30" height="1.6" rx="0.8" fill="#FFFFFF" opacity={0.5} />
+          {/* A recycle bin: an open basket with green circular arrows, where
+              deleted notes wait and can be brought back from. */}
+          <Rect x="6" y="7" width="36" height="6" rx="3" fill={g('dl')} />
+          <Path d="M9 15h30l-2.8 26a4 4 0 0 1-4 3.6H15.8a4 4 0 0 1-4-3.6z" fill={g('d')} />
+          <Rect x="8" y="8.2" width="32" height="1.6" rx="0.8" fill="#FFFFFF" opacity={0.55} />
+          <Path d="M18.8 27A6 6 0 0 1 29.2 27M29.2 33A6 6 0 0 1 18.8 33" stroke="#1F9A5A" strokeWidth={2.6} fill="none" strokeLinecap="round" />
+          <Path d="M29.7 23.6l-.5 3.4-3.2-1.1M18.3 36.4l.5-3.4 3.2 1.1" stroke="#1F9A5A" strokeWidth={2.6} fill="none" strokeLinecap="round" strokeLinejoin="round" />
         </>
       ) : name === 'wallet' ? (
         <>

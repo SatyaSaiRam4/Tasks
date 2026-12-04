@@ -983,7 +983,7 @@ backed up **separately**.
 | Job | When | What |
 |---|---|---|
 | Worker (inside the API) | Continuously | WhatsApp sends, reminders → Done, streak finalising, cleanup at 02:00 IST |
-| `.github/workflows/daily-cleanup.yml` | 02:00 IST | Calls `POST /maintenance/cleanup`: settles streaks, deletes plans and tasks 7 days after they end or are deleted, done reminders after 7 days, and Vault bin notes after 30 days (`VAULT_BIN_DAYS`) |
+| `.github/workflows/daily-cleanup.yml` | 02:00 IST | Calls `POST /maintenance/cleanup`: settles streaks, deletes plans and tasks the day after they end (in the user's time zone) or once deleted, reminders 7 days after they are done or their time passed, and Vault bin notes after 30 days (`VAULT_BIN_DAYS`) |
 | `.github/workflows/keep-awake.yml` | Every 10 minutes | Pings `/health/ready` on each server so Render's free plan and the database stay awake; passes if at least one answers |
 
 Repository secrets: `API_URL` (`https://tasks-singapore.onrender.com`),

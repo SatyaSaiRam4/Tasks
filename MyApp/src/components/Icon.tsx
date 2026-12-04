@@ -130,6 +130,15 @@ const ICONS = {
       <Path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
     </>
   ),
+  /** The Vault's recycle bin: an open basket with recycle arrows (not the delete icon). */
+  bin: (
+    <>
+      <Path d="M3 6.5h18" />
+      <Path d="M5 6.5l1.2 13.2a2 2 0 0 0 2 1.8h7.6a2 2 0 0 0 2-1.8L19 6.5" />
+      <Path d="M9.4 12.9a2.9 2.9 0 0 1 5.2 0M14.6 16.1a2.9 2.9 0 0 1-5.2 0" />
+      <Path d="M14.9 11.2l-.3 1.7-1.6-.5M9.1 17.8l.3-1.7 1.6.5" />
+    </>
+  ),
   archive: (
     <>
       <Rect x="2.5" y="3.5" width="19" height="5" rx="1.5" />

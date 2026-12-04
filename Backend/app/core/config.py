@@ -229,9 +229,9 @@ STREAK_FINALIZE_MINUTES = int(os.getenv("STREAK_FINALIZE_MINUTES", "15"))
 # Daily cleanup (POST /api/v1/maintenance/cleanup), called by the GitHub
 # Actions workflow in .github/workflows/daily-cleanup.yml. The caller must send
 # this secret in the X-Cron-Secret header; with it unset the endpoint is off.
-# Plans and tasks are deleted this many days after their end date, completed
-# reminders this many days after they were marked done. Of the Vault, only
-# notes in the bin are removed (after VAULT_BIN_DAYS).
+# Plans and tasks are deleted once their end date is over; reminders this many
+# days after they were done (or their time passed). Of the Vault, only notes in
+# the bin are removed (after VAULT_BIN_DAYS).
 # ---------------------------------------------------------------------------
 CRON_SECRET = os.getenv("CRON_SECRET", "").strip()
 CLEANUP_AFTER_DAYS = int(os.getenv("CLEANUP_AFTER_DAYS", "7"))

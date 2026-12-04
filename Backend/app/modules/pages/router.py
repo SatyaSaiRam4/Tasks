@@ -106,7 +106,7 @@ account security (for example emailing sign-up, password-reset and account-delet
 <p>They process data only to provide their service to Memo. We share information otherwise only if the law requires it.</p>
 
 <h2>How long we keep it</h2>
-<p>Your data is kept while you have an account. Finished plans and tasks are removed 7 days after they end, done
+<p>Your data is kept while you have an account. Plans and tasks are removed the day after they end, done
 reminders after 7 days, and Vault notes in the bin after 30 days. When you delete your account, everything that
 belongs to it is deleted at once (copies in our hosting provider's backups expire on their own schedule). Kept
 without your name: payment records, where accounting rules require them, and each WhatsApp number's YES or STOP
