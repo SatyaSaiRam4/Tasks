@@ -1,10 +1,11 @@
 """The daily cleanup: removes what users no longer need, never the Vault.
 
-  * Plans (and their tasks and ticks) CLEANUP_AFTER_DAYS after their end
-    date, or after they were deleted.
-  * Tasks CLEANUP_AFTER_DAYS after their own end date, or after deletion.
-  * Reminders CLEANUP_AFTER_DAYS after they were marked done (the app's
-    "Done" tab) or cancelled.
+  * Plans (and their tasks and ticks) as soon as their end date is over in
+    the user's own time zone, and plans the user deleted.
+  * Tasks as soon as their own end date is over, and deleted tasks.
+  * Reminders CLEANUP_AFTER_DAYS (7) after they were done (each one is marked
+    done by itself when its time passes) or cancelled, and any reminder whose
+    time is more than CLEANUP_AFTER_DAYS ago.
   * Vault notes VAULT_BIN_DAYS after they were put in the bin. Notes that
     are not in the bin are never touched.
 
@@ -31,31 +32,38 @@ logger = logging.getLogger(__name__)
 
 
 def run_cleanup(db: Session) -> dict[str, int]:
-    finalized = 0
+    finalized = plans = tasks = 0
     for user_id in db.scalars(select(User.id)).all():
         try:
             user = db.get(User, user_id)
             if user is not None:
                 finalize_user(db, user)
                 finalized += 1
+                # Ended plans and tasks: their last day is over where the user
+                # lives (and was just settled into the streak above).
+                today = timeutil.local_today(user.timezone)
+                plans += db.execute(
+                    delete(Track).where(
+                        Track.user_id == user.id, or_(Track.end_date < today, Track.deleted_at.is_not(None))
+                    )
+                ).rowcount
+                tasks += db.execute(
+                    delete(Action).where(
+                        Action.user_id == user.id, or_(Action.end_date < today, Action.deleted_at.is_not(None))
+                    )
+                ).rowcount
+                db.commit()
         except Exception:  # one user's failure must not stop the cleanup
             db.rollback()
             logger.exception("Finalizing user %s before cleanup failed", user_id)
 
     now = timeutil.utc_now()
     cutoff = now - timedelta(days=config.CLEANUP_AFTER_DAYS)
-    cutoff_day = cutoff.date()
-
-    plans = db.execute(
-        delete(Track).where(or_(Track.end_date < cutoff_day, Track.deleted_at < cutoff))
-    ).rowcount
-    tasks = db.execute(
-        delete(Action).where(or_(Action.end_date < cutoff_day, Action.deleted_at < cutoff))
-    ).rowcount
     reminders = db.execute(
         delete(Reminder).where(
             or_(
                 Reminder.completed_at < cutoff,
+                Reminder.remind_at < cutoff,
                 (Reminder.status == ReminderStatus.CANCELLED) & (Reminder.updated_at < cutoff),
             )
         )

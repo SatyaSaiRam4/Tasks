@@ -396,6 +396,31 @@ def test_cleanup_removes_ended_plans_tasks_and_done_reminders_but_keeps_streaks(
     assert s["best_streak"] == 2 and s["total_success_days"] == 1
 
 
+def test_a_plan_is_kept_on_its_last_day_and_removed_the_day_after(client, auth, clock, monkeypatch, db):
+    from app.core import config
+
+    monkeypatch.setattr(config, "CRON_SECRET", "s3cret")
+    today = clock.now.date()
+    plan = make_track(client, auth, name="One day", start_date=str(today), end_date=str(today))
+    action = make_action(client, auth, plan["id"], steps=["Walk"])
+    complete(client, auth, action["id"])
+
+    def cleanup():
+        res = client.post(f"{API}/maintenance/cleanup", headers={"X-Cron-Secret": "s3cret"})
+        assert res.status_code == 200, res.text
+        return res.json()
+
+    # Its last day isn't over yet: kept.
+    assert cleanup()["plans_deleted"] == 0
+    assert [t["name"] for t in client.get(f"{API}/tracks", headers=auth).json()] == ["One day"]
+    # The next day: gone, and the streak point it earned stays.
+    next_day(clock)
+    assert cleanup()["plans_deleted"] == 1  # its tasks go with it
+    assert db.execute(text("SELECT count(*) FROM actions WHERE id = :id"), {"id": action["id"]}).scalar() == 0
+    assert client.get(f"{API}/tracks", headers=auth).json() == []
+    assert streak(client, auth)["best_streak"] == 1
+
+
 def test_finalizing_from_many_requests_at_once_never_duplicates_a_day(client, auth, db):
     """Home loads several screens at once; right after midnight each finalizes
     the same day. They must take turns instead of failing on a duplicate."""
