@@ -37,8 +37,9 @@ step outside the code (Play Console, Render, MSG91, Supabase).
 **App name** (max 30)
 
 ```
-Memo: Reminders & Streaks
+Memo
 ```
+(Reminders, plans and streaks are named in the short and full descriptions instead.)
 
 **Short description** (max 80)
 
