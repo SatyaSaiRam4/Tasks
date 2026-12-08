@@ -50,6 +50,15 @@ export const PLAN_PURCHASE_ENABLED = false;
  */
 export const REWARDS_ENABLED = false;
 
+/**
+ * Offering "Also send on WhatsApp" on new reminders. Off while the production
+ * MSG91 webhooks aren't confirmed working: without them nobody's YES reaches
+ * Memo, so new numbers could never be allowed. Reminders that already have a
+ * WhatsApp number keep it (the server still sends only after a YES). Turn on
+ * once YES/STOP is tested in production (PLAY_STORE.md §6).
+ */
+export const WHATSAPP_REMINDERS_ENABLED = false;
+
 /** Network request timeout, in milliseconds. */
 export const API_TIMEOUT_MS = 15000;
 

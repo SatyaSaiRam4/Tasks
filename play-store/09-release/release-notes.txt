@@ -1,0 +1,7 @@
+<en-GB>
+Welcome to Memo!
+• Reminders, with an option to ring like an alarm
+• Plans with small daily tasks
+• Streaks and badges to keep you going
+• A private Vault locked with your PIN
+</en-GB>

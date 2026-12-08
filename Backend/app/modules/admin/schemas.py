@@ -87,3 +87,39 @@ class AdminPlanOut(BaseModel):
     ended_at: datetime | None
     active: bool
     provider_order_id: str
+
+
+class AdminReportOut(BaseModel):
+    id: UUID
+    reason: str
+    note: str | None
+    status: str
+    action: str | None
+    created_at: datetime
+    resolved_at: datetime | None
+    reported_name: str
+    reporter_public_id: str | None
+    user_id: UUID
+    user_public_id: str | None
+    user_display_name: str | None
+    user_email: str | None
+    user_avatar: str | None
+    user_photo_url: str | None
+    user_is_active: bool
+    photo_hidden: bool
+    public_locked: bool
+    open_reports: int
+
+
+class ReportResolveIn(BaseModel):
+    action: str = Field(pattern="^(DISMISS|HIDE_PHOTO|RESET_NAME|MAKE_PRIVATE|LOCK_PUBLIC|DISABLE_ACCOUNT)$")
+
+
+class RestrictionsIn(BaseModel):
+    photo_hidden: bool | None = None
+    public_locked: bool | None = None
+
+
+class RestrictionsOut(BaseModel):
+    photo_hidden: bool
+    public_locked: bool

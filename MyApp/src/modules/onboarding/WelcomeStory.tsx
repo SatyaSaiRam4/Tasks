@@ -10,7 +10,7 @@ import { Icon } from '../../components/Icon';
 import { useMotion } from '../../hooks/useMotion';
 import { SatyaModel } from '../satya/SatyaModel';
 import { Girl, Kid, Man, Mom } from './Characters';
-import { REWARDS_ENABLED } from '../../config/env';
+import { REWARDS_ENABLED, WHATSAPP_REMINDERS_ENABLED } from '../../config/env';
 
 /**
  * The welcome story, shown once to new users right after they sign in (and
@@ -367,7 +367,9 @@ function RemindScene() {
     <Duo
       lines={[
         { who: 'Mom', mood: 'happy', text: 'Saved in Memo, for 14 October. Done! ✅' },
-        { who: 'Mom', mood: 'surprised', text: 'Memo reminded me, and sent Papa a WhatsApp too! 📲' },
+        WHATSAPP_REMINDERS_ENABLED
+          ? { who: 'Mom', mood: 'surprised', text: 'Memo reminded me, and sent Papa a WhatsApp too! 📲' }
+          : { who: 'Mom', mood: 'surprised', text: 'Memo reminded me right on the day! 📲' },
         { who: 'Aarav', mood: 'happy', text: 'Happy birthday, Grandma! 🎂 I made you a card!' },
       ]}
     />
@@ -401,7 +403,7 @@ function VaultScene() {
 }
 
 const FEATURES: { icon: RealIconName; title: string; text: string }[] = [
-  { icon: 'bell', title: 'Reminders', text: 'Right on the day, even months ahead, and on WhatsApp too' },
+  { icon: 'bell', title: 'Reminders', text: WHATSAPP_REMINDERS_ENABLED ? 'Right on the day, even months ahead, and on WhatsApp too' : 'Right on the day, even months ahead' },
   { icon: 'target', title: 'Plans', text: 'Big goals as small daily tasks' },
   { icon: 'flame', title: 'Streaks and badges', text: REWARDS_ENABLED ? 'Keep going, and earn real money' : 'Keep going, and earn badges' },
   { icon: 'lock', title: 'Private Vault', text: 'Notes, voice and photos behind your PIN' },

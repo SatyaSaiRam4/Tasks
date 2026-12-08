@@ -69,6 +69,7 @@ import { DeleteAccountScreen } from '../modules/settings/screens/DeleteAccountSc
 import { AdminDashboardScreen } from '../modules/admin/screens/AdminDashboardScreen';
 import { AdminUsersScreen } from '../modules/admin/screens/AdminUsersScreen';
 import { AdminMoneyScreen } from '../modules/admin/screens/AdminMoneyScreen';
+import { AdminReportsScreen } from '../modules/admin/screens/AdminReportsScreen';
 import { WalletScreen } from '../modules/wallet/screens/WalletScreen';
 import { WhatsAppPlanScreen } from '../modules/subscriptions/screens/WhatsAppPlanScreen';
 
@@ -104,6 +105,7 @@ export type RootStackParamList = {
   AdminDashboard: undefined;
   AdminUsers: undefined;
   AdminMoney: undefined;
+  AdminReports: undefined;
   Wallet: undefined;
   WhatsAppPlan: undefined;
 };
@@ -413,6 +415,7 @@ export function RootNavigator() {
           <RootStack.Screen name="AdminDashboard" component={AdminDashboardScreen} options={{ animation: 'slide_from_right' }} />
           <RootStack.Screen name="AdminUsers" component={AdminUsersScreen} options={{ animation: 'slide_from_right' }} />
           <RootStack.Screen name="AdminMoney" component={AdminMoneyScreen} options={{ animation: 'slide_from_right' }} />
+          <RootStack.Screen name="AdminReports" component={AdminReportsScreen} options={{ animation: 'slide_from_right' }} />
           <RootStack.Screen name="Wallet" component={WalletScreen} options={{ animation: 'slide_from_right' }} />
           <RootStack.Screen name="WhatsAppPlan" component={WhatsAppPlanScreen} options={{ animation: 'slide_from_right' }} />
         </RootStack.Group>

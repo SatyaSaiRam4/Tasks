@@ -167,6 +167,6 @@ def test_pages_show_the_support_email_or_a_neutral_contact(client, monkeypatch):
 
 def test_the_policy_states_what_the_app_does(client):
     page = client.get("/privacy").text
-    for fact in ("not available yet", "never</b> sent to or stored on Memo's servers", "YES or STOP", "IP address",
+    for fact in ("not available yet", "<strong>never</strong> sent to or stored on Memo", "YES or STOP", "IP address",
                  "Vault", "7 days", "/account/delete"):
         assert fact in page, fact

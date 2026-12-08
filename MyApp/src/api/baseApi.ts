@@ -204,6 +204,8 @@ export const baseApi = createApi({
     'Wallet',
     'WhatsAppPlan',
     'AdminMoney',
+    'Blocked',
+    'AdminReport',
   ],
   endpoints: () => ({}),
 });

@@ -8,8 +8,8 @@ from fastapi import HTTPException, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.core import security
-from app.core.config import ADMIN_EMAIL, ADMIN_NAME, ADMIN_PASSWORD, REFRESH_TOKEN_EXPIRE_DAYS
+from app.core import config, security
+from app.core.config import REFRESH_TOKEN_EXPIRE_DAYS
 from app.core.timeutil import DEFAULT_TIMEZONE, utc_now
 from app.integrations.email import send_email
 
@@ -425,19 +425,47 @@ def revoke_all_sessions(db: Session, user_id: UUID) -> None:
 
 
 def seed_admin(db: Session) -> None:
+    """Creates the first admin from ADMIN_EMAIL / ADMIN_PASSWORD, only when both
+    are set (there are no default credentials) and the password is long enough.
+    Never changes an existing account. Also reports, without changing anything,
+    any admin still signing in with an old default password."""
     from app.modules.users.service import ensure_settings, generate_public_id
 
-    if get_user_by_email(db, ADMIN_EMAIL):
+    warn_default_admin_passwords(db)
+    email, password = config.ADMIN_EMAIL.strip().lower(), config.ADMIN_PASSWORD
+    if not email or not password:
+        return
+    if len(password) < config.ADMIN_PASSWORD_MIN_LENGTH or password in config.LEGACY_DEFAULT_ADMIN_PASSWORDS:
+        logger.warning("No admin created: ADMIN_PASSWORD is too short or an old default")
+        return
+    if get_user_by_email(db, email):
         return
     admin = User(
-        email=ADMIN_EMAIL.lower(),
-        password_hash=security.hash_password(ADMIN_PASSWORD),
-        display_name=ADMIN_NAME,
+        email=email,
+        password_hash=security.hash_password(password),
+        display_name=config.ADMIN_NAME,
         role=UserRole.ADMIN,
-        public_id=generate_public_id(db, ADMIN_NAME),
+        public_id=generate_public_id(db, config.ADMIN_NAME),
         email_verified_at=utc_now(),
     )
     db.add(admin)
     db.flush()
     ensure_settings(db, admin.id)
     db.commit()
+
+
+def admins_with_default_password(db: Session) -> list[User]:
+    """Active admins whose password is still one of the old public defaults."""
+    admins = db.scalars(select(User).where(User.role == UserRole.ADMIN, User.is_active.is_(True))).all()
+    return [
+        admin
+        for admin in admins
+        if any(security.verify_password(default, admin.password_hash) for default in config.LEGACY_DEFAULT_ADMIN_PASSWORDS)
+    ]
+
+
+def warn_default_admin_passwords(db: Session) -> None:
+    for admin in admins_with_default_password(db):
+        logger.critical(
+            "Admin account %s still uses an old default password: change it now (Settings > Password)", admin.id
+        )

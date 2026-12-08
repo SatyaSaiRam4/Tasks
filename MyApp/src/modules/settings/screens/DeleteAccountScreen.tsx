@@ -8,6 +8,7 @@ import { TextField } from '../../../components/TextField';
 import { Button } from '../../../components/Button';
 import { ConfirmSheet } from '../../../components/Sheet';
 import { getErrorMessage } from '../../../utils/apiError';
+import { REWARDS_ENABLED } from '../../../config/env';
 import { useAppSelector } from '../../../app/hooks';
 import {
   useConfirmAccountDeletionMutation,
@@ -66,7 +67,7 @@ export function DeleteAccountScreen() {
       <View style={styles.list}>
         {[
           'Plans, tasks and reminders (including their WhatsApp numbers)',
-          'Streaks, badges and wallet points (including payouts not yet paid)',
+          REWARDS_ENABLED ? 'Streaks, badges and wallet points (including payouts not yet paid)' : 'Streaks, badges and points',
           'Vault notes, photos and voice notes',
           'Your profile and settings',
         ].map(item => (

@@ -49,7 +49,7 @@ const EMPTY: Record<Tab, { title: string; message: string }> = {
   all: { title: 'No reminders this day', message: 'Tap + to add one. Pick a time, and Memo reminds you.' },
   upcoming: { title: 'Nothing coming up this day', message: 'Tap + to add a reminder.' },
   done: { title: 'Nothing done this day', message: 'Reminders move here by themselves once their time comes.' },
-  failed: { title: 'Nothing failed', message: 'If a WhatsApp message can’t be sent, it shows here.' },
+  failed: { title: 'Nothing failed', message: 'Reminders that couldn’t be delivered show here.' },
 };
 
 function dayHeading(key: string, todayKey: string) {

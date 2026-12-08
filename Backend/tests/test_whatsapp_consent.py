@@ -1,5 +1,5 @@
 import json
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from app.modules.whatsapp import router as wa_router
 from app.modules.whatsapp import service as wa
@@ -9,12 +9,14 @@ PHONE = "+919876543210"
 
 
 def _reminder(client, auth, phone=PHONE):
-    at = (datetime.now(timezone.utc) + timedelta(hours=2)).isoformat()
+    at = (datetime.now(UTC) + timedelta(hours=2)).isoformat()
     return client.post(f"{API}/reminders", json={"title": "Call mom", "remind_at": at, "whatsapp_number": phone}, headers=auth)
 
 
 def _inbound(client, sender, text):
-    return client.post(f"{API}/whatsapp/inbound?token=s3cret", json={"customer_number": sender, "direction": "inbound", "content": {"text": text}}).json()["results"]
+    return client.post(
+        f"{API}/whatsapp/inbound?token=s3cret", json={"customer_number": sender, "direction": "inbound", "content": {"text": text}}
+    ).json()["results"]
 
 
 def test_whatsapp_needs_a_yes_from_the_owner_and_stop_ends_it(client, auth, monkeypatch):
@@ -29,7 +31,9 @@ def test_whatsapp_needs_a_yes_from_the_owner_and_stop_ends_it(client, auth, monk
     # Asking sends one permission message (no code), through the template.
     asked = client.post(f"{API}/whatsapp/verify", json={"phone": "91 98765 43210"}, headers=auth).json()
     assert asked["phone"] == PHONE and asked["status"] == "PENDING"
-    assert len(sent) == 1 and sent[0][0] == PHONE and "Reply *YES* to allow or *STOP* to refuse" in sent[0][1][0] and "👍" not in sent[0][1][0]
+    assert (
+        len(sent) == 1 and sent[0][0] == PHONE and "Reply *YES* to allow or *STOP* to refuse" in sent[0][1][0] and "👍" not in sent[0][1][0]
+    )
     # Saved while waiting, but nothing goes out until they reply YES.
     assert _reminder(client, auth).status_code == 201
     assert client.get(f"{API}/whatsapp/status", params={"phone": PHONE}, headers=auth).json()["status"] == "PENDING"
@@ -43,7 +47,11 @@ def test_whatsapp_needs_a_yes_from_the_owner_and_stop_ends_it(client, auth, monk
     assert _inbound(client, "919876543210", "who is this?") == ["ignored: not YES or STOP"]
 
     # The owner taps 👍 (MSG91 sends the button as JSON in a string): verified.
-    tapped = client.post(f"{API}/whatsapp/inbound", headers={"x-memo-token": "s3cret"}, json={"customerNumber": "919876543210", "text": "", "button": '{"payload":"👍","text":"👍"}', "direction": "0"}).json()
+    tapped = client.post(
+        f"{API}/whatsapp/inbound",
+        headers={"x-memo-token": "s3cret"},
+        json={"customerNumber": "919876543210", "text": "", "button": '{"payload":"👍","text":"👍"}', "direction": "0"},
+    ).json()
     assert tapped["results"] == ["verified"]
     assert client.get(f"{API}/whatsapp/status", params={"phone": PHONE}, headers=auth).json()["status"] == "VERIFIED"
     assert _reminder(client, auth).status_code == 201
@@ -67,13 +75,40 @@ def test_inbound_reads_every_msg91_shape():
         # New webhook, camelCase.
         {"customerNumber": "919876543210", "text": "yes please"},
         # Meta's own shape.
-        {"entry": [{"changes": [{"value": {"contacts": [{"wa_id": "919876543210"}], "messages": [{"from": "919876543210", "type": "text", "text": {"body": "YES"}}]}}]}]},
+        {
+            "entry": [
+                {
+                    "changes": [
+                        {
+                            "value": {
+                                "contacts": [{"wa_id": "919876543210"}],
+                                "messages": [{"from": "919876543210", "type": "text", "text": {"body": "YES"}}],
+                            }
+                        }
+                    ]
+                }
+            ]
+        },
         # A quick-reply button, and a thumbs up.
         {"customer_number": "919876543210", "content": {"button": {"text": "Yes", "payload": "Yes"}}},
         {"customer_number": "919876543210", "content": {"text": "👍"}},
         # MSG91 Webhook (New), trimmed payload: a reaction (long-press 👍) and a button tap, empty text.
-        {"uuid": "u1", "customerNumber": "919876543210", "contentType": "reaction", "text": "", "button": "", "reaction": '{"emoji":"👍","message_id":"wamid.x"}'},
-        {"uuid": "u2", "customerNumber": "919876543210", "contentType": "button", "text": "", "button": '{"payload":"👍","text":"👍"}', "interactive": ""},
+        {
+            "uuid": "u1",
+            "customerNumber": "919876543210",
+            "contentType": "reaction",
+            "text": "",
+            "button": "",
+            "reaction": '{"emoji":"👍","message_id":"wamid.x"}',
+        },
+        {
+            "uuid": "u2",
+            "customerNumber": "919876543210",
+            "contentType": "button",
+            "text": "",
+            "button": '{"payload":"👍","text":"👍"}',
+            "interactive": "",
+        },
     ]
     for shape in shapes:
         messages = wa.messages_from(shape)
@@ -135,7 +170,9 @@ def test_every_webhook_call_is_kept_in_the_inbound_log(client, monkeypatch, db):
     monkeypatch.setattr(wa_router, "MSG91_INBOUND_SECRET", "s3cret")
     client.post(f"{API}/whatsapp/inbound?token=wrong", json={"customerNumber": "919876543210", "text": "YES"})
     client.post(f"{API}/whatsapp/inbound?token=s3cret", json={"customerNumber": "919876543210", "text": "hello"})
-    rows = db.execute(text("SELECT token_ok, summary, payload FROM whatsapp_inbound_log WHERE summary NOT LIKE 'auto-reply%' ORDER BY received_at")).all()
+    rows = db.execute(
+        text("SELECT token_ok, summary, payload FROM whatsapp_inbound_log WHERE summary NOT LIKE 'auto-reply%' ORDER BY received_at")
+    ).all()
     assert [r.token_ok for r in rows] == [False, True]
     assert "wrong token" in rows[0].summary and "not YES or STOP" in rows[1].summary
     assert "9876543210" not in rows[1].payload and "3210" in rows[1].payload  # numbers masked
@@ -270,3 +307,47 @@ def test_the_server_pings_itself_to_stay_awake(monkeypatch):
 
 def test_the_webhook_address_answers_a_plain_check(client):
     assert client.get(f"{API}/whatsapp/inbound").json() == {"ok": True}
+
+
+def test_paused_sending_never_sends_and_nothing_old_goes_out_after_resuming(client, auth, monkeypatch, db):
+    """WHATSAPP_SENDING_ENABLED=false (is_configured() is false): a reminder
+    that falls due is closed as "not requested", and turning sending back on
+    doesn't send it. One that's more than 30 minutes late is never sent either.
+    STOP is still recorded while paused. The reminder itself is kept."""
+    from sqlalchemy import text
+    from sqlalchemy.orm import sessionmaker
+
+    from app.workers import reminder_worker as worker
+
+    monkeypatch.setattr(wa, "is_configured", lambda: True)
+    monkeypatch.setattr(wa, "send_whatsapp_reminder", lambda phone, variables: True)
+    monkeypatch.setattr(wa_router, "MSG91_INBOUND_SECRET", "s3cret")
+    sent = []
+    monkeypatch.setattr(worker, "send_template", lambda phone, variables: sent.append(phone) or "accepted")
+    monkeypatch.setattr(worker, "SessionLocal", sessionmaker(bind=db.get_bind()))
+
+    client.post(f"{API}/whatsapp/verify", json={"phone": PHONE}, headers=auth)
+    assert _inbound(client, "919876543210", "YES") == ["verified"]
+    rid = _reminder(client, auth).json()["id"]
+    db.execute(text("UPDATE reminders SET remind_at = now() - interval '2 minutes' WHERE id = :id"), {"id": rid})
+    db.commit()
+
+    monkeypatch.setattr(worker, "is_configured", lambda: False)  # paused
+    worker._poll_due_reminders()
+    status = db.execute(text("SELECT whatsapp_status, whatsapp_number FROM reminders WHERE id = :id"), {"id": rid}).one()
+    assert sent == [] and status == ("NOT_REQUESTED", PHONE)  # closed, data kept
+
+    monkeypatch.setattr(worker, "is_configured", lambda: True)  # resumed
+    worker._poll_due_reminders()
+    assert sent == []
+
+    # A reminder left PENDING and long overdue (e.g. both servers were asleep) isn't sent hours late.
+    rid = _reminder(client, auth).json()["id"]
+    db.execute(text("UPDATE reminders SET remind_at = now() - interval '2 hours' WHERE id = :id"), {"id": rid})
+    db.commit()
+    worker._poll_due_reminders()
+    assert sent == []
+
+    # STOP is processed whatever the sending switch says.
+    monkeypatch.setattr(worker, "is_configured", lambda: False)
+    assert _inbound(client, "919876543210", "STOP") == ["stopped"]

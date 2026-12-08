@@ -8,6 +8,12 @@
     time is more than CLEANUP_AFTER_DAYS ago.
   * Vault notes VAULT_BIN_DAYS after they were put in the bin. Notes that
     are not in the bin are never touched.
+  * Leftovers no one can use again: sign-in sessions that expired or were
+    replaced, and email codes (sign-up, password reset, account deletion) a
+    day after they expired.
+  * WhatsApp send records older than 30 days that count toward nothing (while
+    WhatsApp is unlimited); ones that count toward the free messages or a
+    plan are kept.
 
 Every user's ended days are finalized first, so streak points, history and
 the wallet are settled before anything they were built from is removed.
@@ -70,6 +76,23 @@ def run_cleanup(db: Session) -> dict[str, int]:
     ).rowcount
     bin_cutoff = now - timedelta(days=config.VAULT_BIN_DAYS)
     notes = db.execute(delete(VaultEntry).where(VaultEntry.deleted_at < bin_cutoff)).rowcount
+    # Sessions and codes that can never be used again.
+    from app.modules.auth.models import AccountDeletionCode, EmailVerificationCode, PasswordResetCode, RefreshSession
+    from app.modules.subscriptions.models import WhatsAppUsage
+
+    day_ago = now - timedelta(days=1)
+    sessions = db.execute(
+        delete(RefreshSession).where(or_(RefreshSession.expires_at < now, RefreshSession.revoked_at < day_ago))
+    ).rowcount
+    codes = sum(
+        db.execute(delete(model).where(model.expires_at < day_ago)).rowcount
+        for model in (PasswordResetCode, EmailVerificationCode, AccountDeletionCode)
+    )
+    sends = db.execute(
+        delete(WhatsAppUsage).where(
+            WhatsAppUsage.counted.is_(False), WhatsAppUsage.created_at < now - timedelta(days=30)
+        )
+    ).rowcount
     # The WhatsApp webhook log is only for diagnosis: keep a week.
     db.execute(delete(WhatsAppInboundLog).where(WhatsAppInboundLog.received_at < now - timedelta(days=7)))
     db.execute(delete(WhatsAppInboundSeen).where(WhatsAppInboundSeen.received_at < now - timedelta(days=7)))
@@ -84,6 +107,9 @@ def run_cleanup(db: Session) -> dict[str, int]:
         "tasks_deleted": tasks,
         "reminders_deleted": reminders,
         "bin_notes_deleted": notes,
+        "sessions_deleted": sessions,
+        "codes_deleted": codes,
+        "whatsapp_records_deleted": sends,
         "checkouts_expired": abandoned,
     }
     logger.info("Daily cleanup: %s", result)

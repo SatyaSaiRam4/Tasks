@@ -1,9 +1,9 @@
 import json
 import logging
+from datetime import UTC, datetime
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, status
 from pydantic import BaseModel, field_validator
-from datetime import datetime, timezone
 from sqlalchemy.orm import Session
 
 from app.core import rate_limit
@@ -73,9 +73,10 @@ async def inbound(request: Request, background: BackgroundTasks, token: str = Qu
     STOP gets a short automatic answer, sent right after this has answered."""
     given = token or request.headers.get("x-memo-token", "")
     raw = await request.body()
-    if not MSG91_INBOUND_SECRET or given != MSG91_INBOUND_SECRET:
+    secrets_ = [s.strip() for s in MSG91_INBOUND_SECRET.split(",") if s.strip()]  # "new,old" during a rotation
+    if not service.token_matches(given, secrets_):
         # Logged (and kept in the inbound log), so a missing or wrong secret is easy to spot.
-        reason = "MSG91_INBOUND_SECRET is not set on the server" if not MSG91_INBOUND_SECRET else "wrong token in the webhook URL or header"
+        reason = "MSG91_INBOUND_SECRET is not set on the server" if not secrets_ else "wrong token in the webhook URL or header"
         logger.warning("WhatsApp inbound refused: %s", reason)
         service.log_call(db, False, f"refused: {reason}", raw)
         return {"ok": False}
@@ -98,7 +99,7 @@ async def inbound(request: Request, background: BackgroundTasks, token: str = Qu
             background.add_task(service.send_auto_reply, phone, db.get_bind())
     summary = [{"from": service.mask(service.normalize(s)), "text": (t or "")[:30], "result": r} for (s, t), r in zip(messages, results)]
     keys = sorted(payload.keys()) if isinstance(payload, dict) else f"list[{len(payload)}]"
-    service.recent.appendleft({"at": datetime.now(timezone.utc).isoformat(), "keys": keys, "messages": summary})
+    service.recent.appendleft({"at": datetime.now(UTC).isoformat(), "keys": keys, "messages": summary})
     logger.info("WhatsApp inbound: %s (payload keys %s)", summary, keys)
     service.log_call(db, True, json.dumps(summary, ensure_ascii=False), raw)
     return {"ok": True, "results": results}

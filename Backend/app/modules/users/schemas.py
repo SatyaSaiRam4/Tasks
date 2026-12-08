@@ -44,6 +44,9 @@ class SettingsOut(BaseModel):
     show_photo: bool
     tap_sound: bool
     badge_seen: int = -1
+    guidelines_accepted_at: datetime | None = None
+    photo_hidden: bool = False
+    public_locked: bool = False
 
 
 class SettingsUpdate(BaseModel):
@@ -65,6 +68,9 @@ class SettingsUpdate(BaseModel):
     show_photo: bool | None = None
     tap_sound: bool | None = None
     badge_seen: int | None = Field(default=None, ge=-1, le=5)
+    # Sent with is_public_profile=true the first time: the user accepted the
+    # Community Guidelines.
+    accept_guidelines: bool = False
 
     @field_validator("confirmation_mode")
     @classmethod
@@ -134,3 +140,14 @@ class PublicProfileOut(BaseModel):
     consistency_pct: float
     completed_tracks: int
     achievements: list[AchievementBadge] | None
+
+
+class ReportIn(BaseModel):
+    reason: str = Field(pattern="^(NAME|PHOTO|SPAM|OTHER)$")
+    note: str | None = Field(default=None, max_length=500)
+
+
+class BlockedUserOut(BaseModel):
+    public_id: str
+    display_name: str
+    blocked_at: datetime

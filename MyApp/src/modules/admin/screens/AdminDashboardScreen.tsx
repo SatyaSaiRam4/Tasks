@@ -68,6 +68,7 @@ export function AdminDashboardScreen() {
           </Card>
 
           <Button label="Manage users" icon="users" iconRight="chevron-right" onPress={() => navigation.navigate('AdminUsers')} style={styles.cta} />
+          <Button label="Reports" icon="flag" iconRight="chevron-right" variant="secondary" onPress={() => navigation.navigate('AdminReports')} style={styles.cta} />
           <Button
             label="Payouts & payments"
             icon="wallet"

@@ -8,10 +8,11 @@ from app.core.timeutil import utc_now
 from app.modules.achievements.catalog import BY_CODE
 from app.modules.achievements.service import earned_codes
 from app.modules.actions.models import ActionCompletion
-from app.modules.auth.models import User
+from app.modules.auth.models import User, UserRole
 from app.modules.streaks import engine
 from app.modules.streaks.models import TrackCompletion
 
+from . import moderation
 from .models import UserSettings
 from .schemas import (
     AchievementBadge,
@@ -79,12 +80,12 @@ def get_photo(db: Session, public_id: str, viewer: User) -> tuple[bytes, str]:
     """The photo, for its owner always, for others only if they show it on a
     public profile. Anything else is the same 404, so IDs can't be probed."""
     not_found = HTTPException(status.HTTP_404_NOT_FOUND, "No photo.")
-    user = db.scalar(select(User).where(func.upper(User.public_id) == public_id.strip().upper()))
-    if user is None or not user.is_active or user.photo_mime is None:
+    user = moderation.find_by_public_id(db, public_id)
+    if user is None or user.photo_mime is None:
         raise not_found
-    if viewer.id != user.id:
+    if viewer.id != user.id and viewer.role != UserRole.ADMIN:  # admins review reported photos
         settings = ensure_settings(db, user.id)
-        if not (settings.is_public_profile and settings.show_photo):
+        if not (settings.show_photo and not settings.photo_hidden and moderation.can_see(db, viewer, user, settings)):
             raise not_found
     return user.photo, user.photo_mime
 
@@ -125,6 +126,18 @@ def update_profile(db: Session, user: User, fields: dict) -> MeOut:
 def update_settings(db: Session, user: User, fields: dict) -> SettingsOut:
     settings = ensure_settings(db, user.id)
     clear_accent = fields.pop("clear_accent_color", False)
+    if fields.pop("accept_guidelines", False) and settings.guidelines_accepted_at is None:
+        settings.guidelines_accepted_at = utc_now()
+    if fields.get("is_public_profile"):
+        if settings.public_locked:
+            raise HTTPException(
+                status.HTTP_403_FORBIDDEN,
+                "Your profile can't be made public after a review of reports. Contact support if you think this is wrong.",
+            )
+        if settings.guidelines_accepted_at is None:
+            raise HTTPException(
+                status.HTTP_409_CONFLICT, "Please accept the Community Guidelines before making your profile public."
+            )
     # Only ever moves up, so two devices can't congratulate the same badge twice.
     if fields.get("badge_seen") is not None:
         fields["badge_seen"] = max(settings.badge_seen, fields["badge_seen"])
@@ -192,22 +205,22 @@ def my_profile(db: Session, user: User) -> MyProfileOut:
     return MyProfileOut(me=me(db, user), stats=_stats(db, user), achievements=_badges(db, user.id))
 
 
-def public_profile(db: Session, public_id: str) -> PublicProfileOut:
-    """Returns the same 404 for "no such user" and "not public", so the search
-    can't be used to discover which IDs exist."""
+def public_profile(db: Session, public_id: str, viewer: User) -> PublicProfileOut:
+    """Returns the same 404 for "no such user", "not public", "blocked" and
+    "held for review", so the search can't be used to discover which IDs exist."""
     not_found = HTTPException(status.HTTP_404_NOT_FOUND, "No public profile found for that User ID.")
-    user = db.scalar(select(User).where(func.upper(User.public_id) == public_id.strip().upper()))
+    user = moderation.find_by_public_id(db, public_id)
     if user is None or not user.is_active:
         raise not_found
     settings = ensure_settings(db, user.id)
-    if not settings.is_public_profile:
+    if not moderation.can_see(db, viewer, user, settings):
         raise not_found
     stats = _stats(db, user)
     return PublicProfileOut(
         display_name=user.display_name,
         public_id=user.public_id,
         avatar=user.avatar,
-        photo_url=photo_url(user) if settings.show_photo else None,
+        photo_url=photo_url(user) if settings.show_photo and not settings.photo_hidden else None,
         member_since=user.created_at.date(),
         current_streak=stats.current_streak if settings.show_current_streak else None,
         best_streak=stats.best_streak if settings.show_best_streak else None,

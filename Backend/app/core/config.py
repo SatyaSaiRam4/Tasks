@@ -40,9 +40,25 @@ DATABASE_URL = (
 
 
 # ---------------------------------------------------------------------------
+# Environment: "production" on Render (it sets RENDER=true), "development"
+# elsewhere. APP_ENV overrides it. Production refuses unsafe settings at
+# start-up (validate_production_settings, below).
+# ---------------------------------------------------------------------------
+APP_ENV = (os.getenv("APP_ENV") or ("production" if os.getenv("RENDER") else "development")).strip().lower()
+IS_PRODUCTION = APP_ENV == "production"
+
+
+# ---------------------------------------------------------------------------
 # JWT / auth settings
 # ---------------------------------------------------------------------------
-JWT_SECRET = os.getenv("JWT_SECRET", "change-this-super-secret-key-in-production")
+# The value older versions used when JWT_SECRET was missing; never accepted in production.
+LEGACY_DEFAULT_JWT_SECRET = "change-this-super-secret-key-in-production"
+JWT_SECRET = os.getenv("JWT_SECRET", "").strip()
+if not JWT_SECRET and not IS_PRODUCTION:
+    # Development only: a random secret per run (sign-ins end when the server restarts).
+    import secrets as _secrets
+
+    JWT_SECRET = _secrets.token_urlsafe(48)
 JWT_ALGORITHM = os.getenv("JWT_ALGORITHM", "HS256")
 ACCESS_TOKEN_EXPIRE_MINUTES = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "30"))
 REFRESH_TOKEN_EXPIRE_DAYS = int(os.getenv("REFRESH_TOKEN_EXPIRE_DAYS", "30"))
@@ -75,17 +91,23 @@ EMAIL_PROVIDER = os.getenv("EMAIL_PROVIDER", "auto").strip().lower()
 # (the "Web application" client ID; comma-separated if there are several).
 # Empty turns Google sign-in off.
 GOOGLE_CLIENT_IDS = [c.strip() for c in os.getenv("GOOGLE_CLIENT_IDS", "").split(",") if c.strip()]
-# When true, OTP/reset codes are printed to the console instead of emailed.
-SMTP_DEBUG = os.getenv("SMTP_DEBUG", "true").lower() in ("1", "true", "yes")
+# When true (development only), codes are printed to the console if no email
+# provider is configured. Never in production: codes must not reach logs.
+SMTP_DEBUG = os.getenv("SMTP_DEBUG", "false").lower() in ("1", "true", "yes") and not IS_PRODUCTION
 
 
 # ---------------------------------------------------------------------------
-# Hardcoded admin bootstrap credentials (seeded into the DB with a hashed
-# password on startup). Login still happens through the normal auth flow.
+# First admin account. Created on start-up only when both ADMIN_EMAIL and
+# ADMIN_PASSWORD are set (in production the password must be at least
+# ADMIN_PASSWORD_MIN_LENGTH characters); never overwrites an existing account.
+# There are no default credentials.
 # ---------------------------------------------------------------------------
 ADMIN_NAME = os.getenv("ADMIN_NAME", "Admin")
-ADMIN_EMAIL = os.getenv("ADMIN_EMAIL", "admin@rememberly.app")
-ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "Admin@123")
+ADMIN_EMAIL = os.getenv("ADMIN_EMAIL", "").strip()
+ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "")
+ADMIN_PASSWORD_MIN_LENGTH = 12
+# Passwords older versions used by default; an admin still using one is reported at start-up.
+LEGACY_DEFAULT_ADMIN_PASSWORDS = ("Admin@123",)
 
 
 # ---------------------------------------------------------------------------
@@ -114,6 +136,8 @@ MSG91_AUTH_KEY = os.getenv("MSG91_AUTH_KEY", "").strip()
 MSG91_WHATSAPP_INTEGRATED_NUMBER = os.getenv("MSG91_WHATSAPP_INTEGRATED_NUMBER", "").strip()
 # Shared secret in the URL MSG91 forwards incoming WhatsApp messages to (number verification and STOP).
 MSG91_INBOUND_SECRET = os.getenv("MSG91_INBOUND_SECRET", "").strip()
+# May be comma-separated: during a rotation set "new,old", update both MSG91
+# webhooks, then remove the old one. Every listed secret is accepted.
 MSG91_WHATSAPP_TEMPLATE_NAME = os.getenv("MSG91_WHATSAPP_TEMPLATE_NAME", "").strip()
 MSG91_WHATSAPP_NAMESPACE = os.getenv("MSG91_WHATSAPP_NAMESPACE", "").strip()
 # Which approved template the reminder uses (see PROJECT.md, "Messages"):
@@ -158,6 +182,14 @@ SELF_PING_MINUTES = int(os.getenv("SELF_PING_MINUTES", "10"))
 # WHATSAPP_UNLIMITED=false, which brings back 3 free, then the paid plan.
 WHATSAPP_UNLIMITED = os.getenv("WHATSAPP_UNLIMITED", "true").strip().lower() not in ("0", "false", "no")
 
+# Kill switch for every outgoing WhatsApp message (reminders, YES requests,
+# auto-replies). Set WHATSAPP_SENDING_ENABLED=false on Render to pause them,
+# for example while the MSG91 inbound webhooks (which carry STOP) aren't
+# working. Incoming YES/STOP are still recorded. Reminders that fall due while
+# paused are closed as "WhatsApp not requested", so nothing old is sent late
+# when sending resumes.
+WHATSAPP_SENDING_ENABLED = os.getenv("WHATSAPP_SENDING_ENABLED", "true").strip().lower() not in ("0", "false", "no")
+
 # Streak rewards for money (wallet points redeemed to a mobile number). Paused
 # unless REWARDS_ENABLED=true: streaks, points and badges keep working, only
 # redeeming is refused. Payouts already requested can still be settled by admins.
@@ -168,6 +200,9 @@ REWARDS_ENABLED = os.getenv("REWARDS_ENABLED", "false").strip().lower() in ("1",
 # Use the same address as the developer contact on your app listing (APKPure, stores).
 # ---------------------------------------------------------------------------
 SUPPORT_EMAIL = os.getenv("SUPPORT_EMAIL", "").strip()
+# The developer's name exactly as on the Google Play listing; the privacy policy
+# and terms name it (Google Play requires the policy to name the developer).
+DEVELOPER_NAME = os.getenv("DEVELOPER_NAME", "").strip()
 
 # ---------------------------------------------------------------------------
 # Database connections per server: kept warm, and extra under load. Two
@@ -241,3 +276,44 @@ VAULT_BIN_DAYS = int(os.getenv("VAULT_BIN_DAYS", "30"))
 # Limits on what one account can create.
 MAX_ACTIVE_PLANS = 10
 MAX_TASKS_PER_PLAN = 15
+
+
+# ---------------------------------------------------------------------------
+# API documentation (/docs, /redoc, /openapi.json): off in production unless
+# EXPOSE_API_DOCS=true.
+# ---------------------------------------------------------------------------
+EXPOSE_API_DOCS = os.getenv("EXPOSE_API_DOCS", "false").lower() in ("1", "true", "yes") or not IS_PRODUCTION
+
+JWT_SECRET_MIN_LENGTH = 32
+
+
+def production_problems() -> list[str]:
+    """What's unsafe or missing for production (empty list = fine). Names only, never values."""
+    problems = []
+    if not JWT_SECRET:
+        problems.append("JWT_SECRET is not set")
+    elif JWT_SECRET == LEGACY_DEFAULT_JWT_SECRET:
+        problems.append("JWT_SECRET is the old public default")
+    elif len(JWT_SECRET) < JWT_SECRET_MIN_LENGTH:
+        problems.append(f"JWT_SECRET is shorter than {JWT_SECRET_MIN_LENGTH} characters")
+    if not VAULT_ENCRYPTION_KEYS:
+        problems.append("VAULT_ENCRYPTION_KEYS is not set")
+    if not (BREVO_API_KEY or RESEND_API_KEY or (SMTP_USER and SMTP_PASSWORD)):
+        problems.append("no email provider is configured (BREVO_API_KEY, RESEND_API_KEY or SMTP_USER/SMTP_PASSWORD)")
+    if ADMIN_PASSWORD and len(ADMIN_PASSWORD) < ADMIN_PASSWORD_MIN_LENGTH:
+        problems.append(f"ADMIN_PASSWORD is shorter than {ADMIN_PASSWORD_MIN_LENGTH} characters")
+    if ADMIN_PASSWORD in LEGACY_DEFAULT_ADMIN_PASSWORDS:
+        problems.append("ADMIN_PASSWORD is the old public default")
+    return problems
+
+
+def validate_production_settings() -> None:
+    """Stops a production start-up (and its migrations) on unsafe settings. On
+    Render a failed deploy leaves the previous one running."""
+    problems = production_problems()
+    if problems:
+        raise RuntimeError("Unsafe production configuration: " + "; ".join(problems))
+
+
+if IS_PRODUCTION:
+    validate_production_settings()
