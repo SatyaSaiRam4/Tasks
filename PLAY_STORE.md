@@ -3,9 +3,9 @@
 Copy each value into Play Console. Everything here matches the app as it is
 now (8 Dec 2026): nothing is sold (plan purchase is off and the Razorpay SDK
 isn't in the Play build), streak money rewards are paused, public profiles can
-be reported and blocked, and new reminders can't be sent on WhatsApp in this
-release (`WHATSAPP_REMINDERS_ENABLED` is false until YES/STOP works in
-production).
+be reported and blocked, and reminders can also go out on WhatsApp, only to a
+number whose owner replied YES (`WHATSAPP_REMINDERS_ENABLED` is true; decided
+8 Dec 2026).
 
 Marks used below: **[OWNER]** a decision only you can make · **[MANUAL]** a
 step outside the code (Play Console, Render, MSG91, Supabase).
@@ -56,6 +56,7 @@ Memo helps you remember what matters, and keep going.
 • Set a reminder for any time, today or months ahead
 • Turn on "Ring like an alarm" for the important ones: it rings loudly, full screen where your phone allows it, for as long as you choose
 • Add a note so you always know what it was for
+• Also send it on WhatsApp, to your own number or a family member's (they reply YES once to allow it, STOP to stop)
 
 🎯 PLANS WITH SMALL DAILY TASKS
 • Turn a big goal into a plan, like "30 days of fitness"
@@ -90,7 +91,7 @@ We don't sell your data. You can delete your account and everything in it at any
 **Phone screenshots:** 2 to 8, PNG or JPG, 9:16 (for example 1080 × 1920). Suggested order:
 1. Home (streak, plans, Melo)
 2. A reminder ringing like an alarm
-3. Reminder editor with "Ring like an alarm" (the release build doesn't offer WhatsApp on new reminders: `WHATSAPP_REMINDERS_ENABLED` is false)
+3. Reminder editor with "Ring like an alarm" and "Also send on WhatsApp"
 4. A plan with its daily tasks
 5. Streak history and badges
 6. Vault (locked with PIN)
@@ -140,14 +141,14 @@ the repository), and type its details only into Play Console:
 | Name | `Reviewer account` |
 | Username | the reviewer email you created |
 | Password | its password |
-| Any other information | `Sign in with email and password (no code needed for an existing account). Vault PIN: <the PIN you set>. Everything works with this account; there is nothing to buy.` |
+| Any other information | `Sign in with email and password (no code needed for an existing account). Vault PIN: <the PIN you set>. Everything works with this account; there is nothing to buy. WhatsApp reminders are sent only to a number whose owner replies YES to Memo's WhatsApp message, so use your own number to try it.` |
 
 Change the password after review if it was ever shared outside Play Console.
 
 ### Content rating (questionnaire)
 - Category: **All other app types** (Reference, News, or Educational / Utility, Productivity, Communication)
 - Violence, sexuality, language, drugs, gambling, horror: **No** to all
-- Does the app let users interact or exchange content? **Yes**. A user's public profile (name, photo, streak) can be found by User ID; it can be reported and blocked in the app. (WhatsApp isn't offered on new reminders in this release.)
+- Does the app let users interact or exchange content? **Yes**. A user's public profile (name, photo, streak) can be found by User ID; it can be reported and blocked in the app. A reminder can also be sent on WhatsApp to a number the user enters, only after that number's owner replies YES (STOP ends it).
 - Does the app share the user's current location with other users? **No**
 - Does the app allow users to buy digital goods? **No**
 - Is it a web browser or search engine? **No**
@@ -172,8 +173,7 @@ Expected rating: Everyone / PEGI 3 / IARC 3+ (with "Users Interact").
 
 ### Data safety
 Final answers for this release (8 Dec 2026), checked against the release build and the code.
-- WhatsApp is off in the app (`WHATSAPP_REMINDERS_ENABLED=false`).
-- Production must have `WHATSAPP_SENDING_ENABLED=false` on **both** Render services before submitting. **[MANUAL]**: until that's set, MSG91 can still receive data for old reminders.
+- WhatsApp reminders are on in the app (`WHATSAPP_REMINDERS_ENABLED=true`) and sent through MSG91, only to numbers that replied YES.
 
 Google's definitions applied:
 - **Collected:** the app sends data off the phone, to Memo's server or anyone else.
@@ -195,20 +195,19 @@ Section 2 – Data types:
 | Personal info → **Name** | Yes | No | Required | App functionality, Account management | No |
 | Personal info → **Email address** | Yes | No | Required | App functionality, Account management | No |
 | Personal info → **User IDs** | Yes | No | Required | App functionality, Account management | No |
-| Personal info → **Phone number** | Yes | No | Optional | App functionality (kept on reminders that already had a WhatsApp number; the user can still edit or remove it) | No |
+| Personal info → **Phone number** | Yes | No | Optional | App functionality (the WhatsApp number on a reminder) | No |
 | Location → **Approximate location** | Yes | **Yes** (Open-Meteo) | Optional | App functionality (weather on Home) | No |
 | Photos and videos → **Photos** | Yes | No | Optional | App functionality (profile photo, Vault photos) | No |
 | Audio → **Voice or sound recordings** | Yes | No | Optional | App functionality (Vault voice notes) | No |
 | App activity → **Other user-generated content** | Yes | No | Required | App functionality (plans, tasks, reminders and their notes, Vault notes, reports about profiles) | No |
 | App activity → **Other actions** | Yes | No | Optional | App functionality (blocks, streak and badge progress) | No |
+| Messages → **Other in-app messages** | Yes | No | Optional | App functionality (a reminder's text sent on WhatsApp to the number that agreed) | No |
 
 Why each answer:
 - **Public profile** (name, photo, User ID, streak): **collected, not shared.** Other users see it only because the user turned it on. Search needs the exact ID; there's no browsing.
-- **Phone number:** this build adds no WhatsApp to new reminders. A reminder that already had a number still sends it to Memo's server when edited, so it's *collected*.
-  - With `WHATSAPP_SENDING_ENABLED=false`, Memo sends nothing to MSG91, so it's **not shared**.
-  - Numbers collected earlier stay in Memo's database (and in the YES/STOP record, which is kept without a name) and are covered by this row.
-  - MSG91 may still post *inbound* messages to Memo when someone writes to Memo's WhatsApp number. That isn't data the app collects from its user.
-- **Messages:** no "Messages" row. With WhatsApp off, reminder text is ordinary user content (the row above), not a message to another person.
+- **Phone number:** the user types a WhatsApp number on a reminder; it's stored with the reminder and in the YES/STOP record (kept without a name). **Collected, not shared:** MSG91 delivers the message on Memo's behalf as a service provider.
+  - MSG91 also posts *inbound* messages (YES, STOP) to Memo when someone writes to Memo's WhatsApp number. That isn't data the app collects from its user.
+- **Messages:** a reminder's text goes to another person's WhatsApp, so it's declared as **Other in-app messages** (collected, not shared; MSG91 is a service provider). Declaring it is the cautious choice; the same text is also covered by "Other user-generated content".
 - **Approximate location:** the phone sends rounded coordinates **straight to Open-Meteo** (Memo's server never sees them), so it's *collected*.
   - It's declared **shared**: Memo has no agreement with Open-Meteo that makes it a service provider.
   - **Not ephemeral:** Memo can't confirm how Open-Meteo handles requests.
@@ -217,6 +216,7 @@ Why each answer:
   - Render (hosting and logs)
   - Supabase (database)
   - your email provider: Brevo, Resend or SMTP, whichever is set on Render. It receives name and email to send codes.
+  - MSG91 (WhatsApp delivery): receives the WhatsApp number, the user's name and the reminder's text and time.
   - Google: Sign-in, which the user starts. Play itself isn't counted.
 - **Server logs and IP addresses:**
   - Render keeps request logs (IP address, time, path; secrets masked) for security and rate limiting, for Render's log period **[MANUAL: check your Render plan's log retention]**.
@@ -268,13 +268,14 @@ Choose **Alarm** (core functionality: the user sets alarm-style reminders for a 
 <en-GB>
 Welcome to Memo!
 • Reminders that can ring like an alarm
+• Reminders on WhatsApp, to a number that agreed
 • Plans with small daily tasks
 • Streaks and badges to keep you going
 • A private Vault locked with your PIN
 • Report or block any public profile
 </en-GB>
 ```
-(WhatsApp isn't offered in this release. When you turn it on later, in a new version after YES/STOP is tested (§6), add it back to the description, the release notes and the content-rating answer.)
+(Check §6 steps 4 and 5 before submitting: WhatsApp sending on, webhooks on, YES/STOP tested.)
 
 ---
 
@@ -283,16 +284,12 @@ Welcome to Memo!
 1. **New personal developer account:** Google requires a **closed test with at least 12 testers for 14 days in a row** before you can apply for production. Add 12+ friends' Gmail addresses to a closed testing track and ask them to install it and keep it.
 2. **Google sign-in after Play signing:** Play re-signs the app with its own key. Copy the **App signing key SHA-1** from Play Console → Setup → App signing, and add an Android OAuth client for `com.memomelo.app` with that SHA-1 in Google Cloud Console. Without it, "Sign in with Google" fails for everyone who installs from Play.
 3. **APKPure users:** an APKPure install is signed with your upload key and a Play install with Google's key, so a phone can't update from one to the other. They need to uninstall first.
-4. **WhatsApp sending must be paused on the server for this release** [MANUAL, needs your go-ahead on Render; nothing is deleted]:
-   1. Render → **tasks-wvlv** → Environment → **Add Environment Variable**: key `WHATSAPP_SENDING_ENABLED`, value `false` → **Save, rebuild, and deploy** (or "Save only", then a manual deploy). Change no other variable.
-   2. Do the same on **tasks-singapore**. Both must match: either server's worker could otherwise send.
-   3. Check after the deploy (read-only): the server logs have no new `MSG91 accepted WhatsApp` lines. In the Supabase SQL editor, `select whatsapp_status, count(*) from reminders where whatsapp_number is not null and remind_at between now() - interval '1 day' and now() group by 1;` shows no new `SENT` after the deploy time (due ones become `NOT_REQUESTED`).
-   4. What it does:
-      - Nothing at all is sent on WhatsApp (reminders, YES requests, auto-replies). Reminders and numbers stay in the database.
-      - A reminder that falls due while paused is closed as "not requested" and is never sent later. A pending reminder more than 30 minutes late is never sent either.
-      - Incoming YES/STOP are still recorded whenever the MSG91 webhooks deliver them.
-   5. **To re-enable later** (a future release): set it to `true` (or delete it) on both services. Only reminders whose time is still ahead are sent, and only to numbers that said YES. Reminders whose time passed during the pause stay unsent.
-5. **Before turning WhatsApp on (a later version):** the MSG91 webhooks must be Enabled, or YES/STOP won't work. Not needed for this release, but existing WhatsApp reminders also need it for STOP to be honoured. [MANUAL] Steps:
+4. **WhatsApp sending must be on in production for this release** [MANUAL, read-only check unless something is wrong]:
+   1. On **both** Render services (tasks-wvlv, tasks-singapore), `WHATSAPP_SENDING_ENABLED` must be missing or `true`. If you set it to `false` earlier, delete it or set it to `true` (with a redeploy) on both.
+   2. Both services also need `MSG91_AUTH_KEY`, `MSG91_WHATSAPP_INTEGRATED_NUMBER`, the approved template settings (`MSG91_WHATSAPP_TEMPLATE_NAME`, `_NAMESPACE`, `_STYLE`) and `MSG91_INBOUND_SECRET`. Without them nothing is sent.
+   3. `WHATSAPP_UNLIMITED` is `true` by default (free, no 3-reminder limit). Keep it: buying the plan is off in this build, so with `false` users would hit a limit they can't lift.
+   4. Emergency stop (any time, no new app version): set `WHATSAPP_SENDING_ENABLED=false` on both services. Due reminders are then closed as "not requested" and never sent later; STOP is still recorded. To also hide the option in the app, set `WHATSAPP_REMINDERS_ENABLED = false` in `MyApp/src/config/env.ts` in a new version.
+5. **MSG91 webhooks must be on and YES/STOP tested before submitting**, or nobody's YES reaches Memo and no WhatsApp reminder is ever sent. [MANUAL] Steps:
    1. MSG91 → WhatsApp → Webhook: open each of the two Memo webhooks (inbound messages; delivery reports if you use them).
    2. Check the URL is `https://tasks-wvlv.onrender.com/api/v1/whatsapp/inbound` (the backup server works too). Prefer sending the token as the header `x-memo-token: <MSG91_INBOUND_SECRET>` instead of `?token=` in the URL.
    3. Status **On** → Update.

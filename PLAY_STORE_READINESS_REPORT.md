@@ -119,7 +119,7 @@ Nothing was deployed, no production migration was run, no production setting or 
      - assess whether users must be told under applicable law (India DPDP Act).
 5. **MSG91:** turn on both webhooks, test YES/STOP with your own phone, then rotate the inbound token (PLAY_STORE.md §6 step 4).
 6. **Play Console:** create the app, fill every App content form from PLAY_STORE.md §4 (including the FSI declaration), and add the reviewer account. Upload the AAB to Internal testing. Then add the Play signing SHA-1 to Google Cloud (PLAY-3).
-7. **Owner decisions:** made on 8 Dec 2026 (18+ audience, WhatsApp off, monetization off, targeted npm fixes, pip-audit). See §0.10.
+7. **Owner decisions:** made on 8 Dec 2026 (18+ audience, monetization off, targeted npm fixes, pip-audit; WhatsApp first off, then turned **on** for this release). See §0.10 and §0.11.
 
 ### 0.5 Not tested on a real device (do before closed testing)
 
@@ -354,6 +354,15 @@ Do these in order. Stop at any failed check.
 - The Play-signing OAuth client.
 - The device checks in §0.5.
 - 12 testers for 14 days.
+
+### 0.11 WhatsApp turned on for the first release (8 Dec 2026, owner decision)
+
+This replaces the "WhatsApp off" decision in §0.7 and §0.10.
+- **App:** `WHATSAPP_REMINDERS_ENABLED = true` (`MyApp/src/config/env.ts`). "Also send on WhatsApp" is back on new reminders, with the WhatsApp rows in Settings, the welcome story and "Why Memo". Buying the plan stays off; with `WHATSAPP_UNLIMITED=true` (the server default) nobody hits a limit.
+- **Server:** no code change. `WHATSAPP_SENDING_ENABLED` stays as an emergency stop; it must be unset or `true` on both Render services. The 30-minute lateness cap still applies.
+- **Play Console:** PLAY_STORE.md updated: description, screenshots, reviewer note, content rating, release notes, and Data safety (Phone number collected, not shared; new row Messages → Other in-app messages; MSG91 listed as a service provider).
+- **Blocking before submission [MANUAL]:** MSG91 webhooks on and YES/STOP tested with a real phone (PLAY_STORE.md §6 step 5); the inbound token rotated (step 5.5, needs your approval).
+- **Tests:** app typecheck, lint and 33 tests pass. A new AAB is needed, since the earlier one was built with WhatsApp off.
 
 ### 0.9 Build verification
 

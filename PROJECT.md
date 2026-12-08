@@ -31,7 +31,7 @@ everything that is built; this table says what users of the current release
 | Reminders, alarms (full screen where allowed), plans, tasks, streaks, badges, Vault, widgets, Melo, welcome story, tour | Yes | **On** | — |
 | Public profile, search by User ID, report and block, admin moderation | Yes | **On** (profiles private by default; Community Guidelines must be accepted to be visible) | — |
 | Audience | — | **Adults 18+** (terms, privacy policy and the sign-up notice say so; no birth date is stored) | — |
-| WhatsApp reminders (YES/STOP consent) | Yes | **Off** for the first Play release: no WhatsApp on new reminders and no mention in the app (existing reminders keep their number); production sends nothing (`WHATSAPP_SENDING_ENABLED=false` on both Render services) | `WHATSAPP_REMINDERS_ENABLED` (app); `WHATSAPP_SENDING_ENABLED` (server kill switch, default true; reminders due while off are closed, never sent later, and STOP is still recorded); `WHATSAPP_UNLIMITED` (server: free and unlimited when true) |
+| WhatsApp reminders (YES/STOP consent) | Yes | **On** for the first Play release (decided 8 Dec 2026): sent only to numbers that replied YES, free and unlimited (`WHATSAPP_UNLIMITED=true`); the MSG91 webhooks must be on in production | `WHATSAPP_REMINDERS_ENABLED` (app); `WHATSAPP_SENDING_ENABLED` (server kill switch, default true; reminders due while off are closed, never sent later, and STOP is still recorded); `WHATSAPP_UNLIMITED` (server: free and unlimited when true) |
 | Buying the WhatsApp plan (₹30, Razorpay) | Yes | **Off**: no price, checkout or Razorpay SDK in the Play build (Play requires Play Billing) | `PLAN_PURCHASE_ENABLED` (app); `MEMO_WITH_RAZORPAY=1` at build time to include the SDK |
 | Streak money rewards, Wallet, payouts | Yes | **Off**: Wallet, "earn money" lines, ₹ badge rewards, the story and tour scenes about money are hidden; the server refuses redeeming | `REWARDS_ENABLED` (app, and the server env var of the same name, default false) |
 
@@ -690,7 +690,7 @@ Interactive docs are at `/docs` on a running server.
 | `DB_POOL_SIZE`, `DB_MAX_OVERFLOW` | Database connections per server: kept open (default 5) and extra under load (default 10). With two servers, keep `2 × (DB_POOL_SIZE + DB_MAX_OVERFLOW)` within the Supabase pooler's limit |
 | `APP_ENV` | `production` (also assumed on Render, where `RENDER=true`): the server refuses to start with a missing or weak `JWT_SECRET`, `VAULT_ENCRYPTION_KEYS`, email provider or `ADMIN_PASSWORD`, and hides `/docs` |
 | `JWT_SECRET` | **Required.** At least 32 random characters, unique per environment (no default) |
-| `WHATSAPP_SENDING_ENABLED` | `false` pauses every outgoing WhatsApp message (default `true`). **Set to `false` on both services for the first Play release** |
+| `WHATSAPP_SENDING_ENABLED` | `false` pauses every outgoing WhatsApp message (default `true`). Emergency stop only: leave it unset or `true` on both services for the first Play release |
 | `EXPOSE_API_DOCS` | `true` shows `/docs` in production (default off) |
 | `JWT_ALGORITHM`, `ACCESS_TOKEN_EXPIRE_MINUTES`, `REFRESH_TOKEN_EXPIRE_DAYS` | Token settings |
 | `VAULT_ENCRYPTION_KEYS` | **Required for the Vault.** Comma-separated Fernet keys; the first encrypts, all decrypt (key rotation) |
