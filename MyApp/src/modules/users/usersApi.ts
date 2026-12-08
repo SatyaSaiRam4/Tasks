@@ -24,6 +24,12 @@ export interface UserSettings {
   tap_sound?: boolean;
   /** The highest streak badge already congratulated (0 = Bronze), -1 for none. */
   badge_seen?: number;
+  /** When the Community Guidelines were accepted (needed to go public). */
+  guidelines_accepted_at?: string | null;
+  /** Set by a moderator: the photo isn't shown to others. */
+  photo_hidden?: boolean;
+  /** Set by a moderator: the profile can't be made public. */
+  public_locked?: boolean;
 }
 
 export interface Me {
@@ -79,7 +85,15 @@ export interface PublicProfile {
   achievements: AchievementBadge[] | null;
 }
 
-export type SettingsUpdate = Partial<UserSettings> & { clear_accent_color?: boolean };
+export type SettingsUpdate = Partial<UserSettings> & { clear_accent_color?: boolean; accept_guidelines?: boolean };
+
+export type ReportReason = 'NAME' | 'PHOTO' | 'SPAM' | 'OTHER';
+
+export interface BlockedUser {
+  public_id: string;
+  display_name: string;
+  blocked_at: string;
+}
 
 function toPreferences(s: UserSettings) {
   return {
@@ -210,6 +224,25 @@ export const usersApi = baseApi.injectEndpoints({
     searchUser: builder.query<PublicProfile, string>({
       query: publicId => ({ url: '/users/search', params: { public_id: publicId } }),
     }),
+
+    reportUser: builder.mutation<void, { publicId: string; reason: ReportReason; note?: string }>({
+      query: ({ publicId, reason, note }) => ({ url: `/users/${encodeURIComponent(publicId)}/report`, method: 'POST', body: { reason, note } }),
+    }),
+
+    blockUser: builder.mutation<void, string>({
+      query: publicId => ({ url: `/users/${encodeURIComponent(publicId)}/block`, method: 'POST' }),
+      invalidatesTags: ['Blocked'],
+    }),
+
+    unblockUser: builder.mutation<void, string>({
+      query: publicId => ({ url: `/users/${encodeURIComponent(publicId)}/block`, method: 'DELETE' }),
+      invalidatesTags: ['Blocked'],
+    }),
+
+    getBlocked: builder.query<BlockedUser[], void>({
+      query: () => '/users/me/blocked',
+      providesTags: ['Blocked'],
+    }),
   }),
 });
 
@@ -223,4 +256,8 @@ export const {
   useCompleteOnboardingMutation,
   useResetOnboardingMutation,
   useLazySearchUserQuery,
+  useReportUserMutation,
+  useBlockUserMutation,
+  useUnblockUserMutation,
+  useGetBlockedQuery,
 } = usersApi;

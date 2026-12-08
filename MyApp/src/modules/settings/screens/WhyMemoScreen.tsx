@@ -7,7 +7,7 @@ import { Card } from '../../../components/Card';
 import { Icon, type IconName } from '../../../components/Icon';
 import { BrandMark } from '../../../components/Brand';
 import { FadeIn } from '../../../components/Feedback';
-import { REWARDS_ENABLED } from '../../../config/env';
+import { REWARDS_ENABLED, WHATSAPP_REMINDERS_ENABLED } from '../../../config/env';
 
 /**
  * "Why Memo?": how Memo compares with a phone alarm and with typical to-do
@@ -35,11 +35,11 @@ const ROWS: Row[] = [
   { icon: 'bell', label: 'Rings at the time you choose', alarm: 'yes', todo: 'yes', memo: 'yes' },
   { icon: 'calendar', label: 'Remembers a date months ahead', alarm: 'some', todo: 'yes', memo: 'yes' },
   { icon: 'edit', label: 'Tells you what it’s for, with a note', alarm: 'some', todo: 'yes', memo: 'yes' },
-  { icon: 'clock', label: 'Rings loudly like an alarm, until you stop it', alarm: 'yes', todo: 'some', memo: 'yes' },
+  { icon: 'clock', label: 'Rings loudly like an alarm', alarm: 'yes', todo: 'some', memo: 'yes' },
   { icon: 'target', label: 'Goals with small daily tasks', alarm: 'no', todo: 'yes', memo: 'yes' },
   { icon: 'flame', label: 'Streaks that keep you going', alarm: 'no', todo: 'some', memo: 'yes' },
   ...(REWARDS_ENABLED ? [{ icon: 'wallet', label: 'Real money for your streaks', alarm: 'no', todo: 'no', memo: 'yes' } as Row] : []),
-  { icon: 'message', label: 'Reminder on WhatsApp, to any number', alarm: 'no', todo: 'no', memo: 'yes' },
+  ...(WHATSAPP_REMINDERS_ENABLED ? [{ icon: 'message', label: 'Reminder on WhatsApp, to a number that agreed', alarm: 'no', todo: 'no', memo: 'yes' } as Row] : []),
   { icon: 'lock', label: 'Private notes behind your own PIN', alarm: 'no', todo: 'some', memo: 'yes' },
 ];
 
@@ -83,7 +83,7 @@ export function WhyMemoScreen() {
 
       <Text style={styles.note}>
         Compared with the phone’s Clock app (Google and Samsung) and popular to-do apps such as Google Tasks, Microsoft To Do, Todoist
-        and TickTick, in October 2026. Features change and differ by phone and plan. WhatsApp reminders are a Memo premium feature.
+        and TickTick, in October 2026. Features change and differ by phone and plan.
       </Text>
     </Screen>
   );

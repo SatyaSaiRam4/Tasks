@@ -46,7 +46,6 @@ def _poll_due_reminders() -> None:
         whatsapp_ready = is_configured()
         if whatsapp_ready:
             from app.modules.auth.models import User
-
             from app.modules.whatsapp.service import is_verified
 
             for reminder in reminders_service.get_due_whatsapp_reminders(db):

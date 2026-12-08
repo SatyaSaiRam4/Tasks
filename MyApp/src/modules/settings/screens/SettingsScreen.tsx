@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AppState, Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Toast from '@ant-design/react-native/lib/toast';
 import { useNavigation } from '@react-navigation/native';
@@ -39,8 +39,12 @@ import { hideReloadCover, reloadApp } from '../../../utils/appReload';
 import {
   ALARM_LENGTHS,
   ALARM_SOUNDS,
+  canShowFullScreenAlarms,
+  hasNotificationPermission,
   loadAlarmPreferences,
   openExactAlarmSettings,
+  openFullScreenAlarmSettings,
+  openNotificationSettings,
   saveAlarmPreferences,
   testAlarm,
   type AlarmPreferences,
@@ -49,15 +53,23 @@ import { useLogoutAllMutation, useLogoutMutation } from '../../auth/authApi';
 import { selectRefreshToken } from '../../auth/authSlice';
 import { useChangeVaultPinMutation, useGetVaultStatusQuery } from '../../vault/vaultApi';
 import {
+  useGetBlockedQuery,
   useGetMeQuery,
   useResetOnboardingMutation,
+  useUnblockUserMutation,
   useUpdateMeMutation,
   useUpdateSettingsMutation,
   type SettingsUpdate,
 } from '../../users/usersApi';
 import { usePhotoActions } from '../../users/usePhotoActions';
+import { useGoPublic } from '../../users/GoPublic';
 import type { RootStackParamList } from '../../../navigation/RootNavigator';
-import { PLAN_PURCHASE_ENABLED } from '../../../config/env';
+import { PLAN_PURCHASE_ENABLED, WHATSAPP_REMINDERS_ENABLED } from '../../../config/env';
+
+/** Opens one of Memo's public pages (privacy, terms…) in the browser. */
+const openPage = (path: string) => () => {
+  Linking.openURL(publicPage(path)).catch(() => undefined);
+};
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
@@ -82,7 +94,21 @@ export function SettingsScreen() {
   const [logoutAll, { isLoading: loggingOutAll }] = useLogoutAllMutation();
   const [changePin, { isLoading: changingPin }] = useChangeVaultPinMutation();
 
-  const [sheet, setSheet] = useState<'name' | 'autolock' | 'pin' | 'logout' | 'logoutAll' | null>(null);
+  const [sheet, setSheet] = useState<'name' | 'autolock' | 'pin' | 'logout' | 'logoutAll' | 'blocked' | null>(null);
+  const { setPublic, sheet: guidelinesSheet, needsAcceptance, askToAccept } = useGoPublic();
+  const blocked = useGetBlockedQuery();
+  // System permissions, read again whenever the user comes back from settings.
+  const [perms, setPerms] = useState({ notifications: true, fullScreen: true });
+  useEffect(() => {
+    const read = () =>
+      Promise.all([hasNotificationPermission(), canShowFullScreenAlarms()])
+        .then(([notifications, fullScreen]) => setPerms({ notifications, fullScreen }))
+        .catch(() => undefined);
+    read();
+    const sub = AppState.addEventListener('change', state => state === 'active' && read());
+    return () => sub.remove();
+  }, []);
+  const [unblock] = useUnblockUserMutation();
   const [name, setName] = useState('');
   const [currentPin, setCurrentPin] = useState('');
   const [newPin, setNewPin] = useState('');
@@ -213,7 +239,6 @@ export function SettingsScreen() {
         <ListRow icon="key" title="Password" subtitle="Change your password" onPress={() => navigation.navigate('ChangePassword')} />
         <ListRow icon="logout" title="Sign out" onPress={() => setSheet('logout')} destructive />
         <ListRow icon="logout" title="Sign out everywhere" subtitle="Ends every session on every device" onPress={() => setSheet('logoutAll')} destructive />
-        <ListRow icon="eye" title="Privacy policy" subtitle="What Memo keeps and why" onPress={() => Linking.openURL(publicPage('/privacy')).catch(() => undefined)} />
         <ListRow icon="trash" title="Delete account" subtitle="Permanently delete your account and data" onPress={() => navigation.navigate('DeleteAccount')} destructive last />
       </ListGroup>
 
@@ -269,7 +294,19 @@ export function SettingsScreen() {
         {PLAN_PURCHASE_ENABLED ? (
           <ListRow icon="message" title="WhatsApp plan" subtitle="3 free WhatsApp reminders, then ₹30 for 100" onPress={() => navigation.navigate('WhatsAppPlan')} />
         ) : null}
-        <ListRow icon="clock" title="Exact alarms" subtitle="Allow on-time delivery on Android 12+" onPress={() => openExactAlarmSettings().catch(() => undefined)} last />
+        {!perms.notifications ? (
+          <ListRow icon="alert" title="Notifications are off" subtitle="Reminders can’t appear or ring. Tap to turn on." onPress={() => openNotificationSettings().catch(() => undefined)} />
+        ) : null}
+        <ListRow icon="clock" title="Exact alarms" subtitle="Allow on-time delivery on Android 12+" onPress={() => openExactAlarmSettings().catch(() => undefined)} last={!(Platform.OS === 'android' && Number(Platform.Version) >= 34)} />
+        {Platform.OS === 'android' && Number(Platform.Version) >= 34 ? (
+          <ListRow
+            icon="bell"
+            title="Full-screen alarms"
+            subtitle={perms.fullScreen ? 'Alarms fill the lock screen' : 'Off: alarms ring as a normal notification'}
+            onPress={() => openFullScreenAlarmSettings().catch(() => undefined)}
+            last
+          />
+        ) : null}
       </ListGroup>
 
       <SectionHeader title="Alarm" />
@@ -334,7 +371,23 @@ export function SettingsScreen() {
 
       <SectionHeader title="Privacy" />
       <ListGroup>
-        {toggle('is_public_profile', 'Public profile', 'Let people find you by User ID', !s.is_public_profile, 'users')}
+        <ListRow
+          icon="users"
+          title="Public profile"
+          subtitle={
+            s.public_locked
+              ? 'Turned off after a review of reports'
+              : needsAcceptance
+                ? 'Hidden until you accept the Community Guidelines. Tap to read and accept.'
+                : 'Let people find you by User ID'
+          }
+          onPress={needsAcceptance ? askToAccept : undefined}
+          last={!s.is_public_profile && !blocked.data?.length}
+          right={<Toggle value={s.is_public_profile} onChange={setPublic} accessibilityLabel="Public profile" />}
+        />
+        {blocked.data?.length ? (
+          <ListRow icon="lock" title="Blocked people" value={String(blocked.data.length)} onPress={() => setSheet('blocked')} last={!s.is_public_profile} />
+        ) : null}
         {s.is_public_profile ? (
           <>
             {toggle('show_current_streak', 'Show current streak', undefined, false, 'flame')}
@@ -374,12 +427,50 @@ export function SettingsScreen() {
         <ListRow icon="sparkles" title="Watch the story" subtitle="What Memo does, in one short story" onPress={() => dispatch(storyOpened())} last />
       </ListGroup>
 
+      <SectionHeader title="Legal & support" />
+      <ListGroup>
+        <ListRow icon="eye" title="Privacy policy" subtitle="What Memo keeps and why" onPress={openPage('/privacy')} />
+        <ListRow icon="list" title="Terms of use" onPress={openPage('/terms')} />
+        <ListRow icon="users" title="Community guidelines" onPress={openPage('/community-guidelines')} />
+        {WHATSAPP_REMINDERS_ENABLED ? (
+          <ListRow icon="message" title="WhatsApp consent" subtitle="How YES and STOP work" onPress={openPage('/whatsapp-consent')} />
+        ) : null}
+        <ListRow icon="info" title="Contact support" onPress={openPage('/support')} />
+        <ListRow icon="folder" title="Open-source licenses" onPress={openPage('/licenses')} last />
+      </ListGroup>
+
       <View style={styles.version}>
         <Wordmark />
         <Text style={styles.versionTag}>Your days, beautifully kept</Text>
         <Text style={[t.micro, styles.versionText]}>Version 2.1</Text>
       </View>
 
+      {guidelinesSheet}
+      <Sheet visible={sheet === 'blocked'} onClose={() => setSheet(null)} title="Blocked people">
+        <ListGroup>
+          {(blocked.data ?? []).map((b, i, all) => (
+            <ListRow
+              key={b.public_id}
+              title={b.display_name}
+              subtitle={b.public_id}
+              last={i === all.length - 1}
+              right={
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  label="Unblock"
+                  onPress={() => {
+                    unblock(b.public_id)
+                      .unwrap()
+                      .then(() => all.length === 1 && setSheet(null))
+                      .catch(err => Toast.fail(getErrorMessage(err), 2));
+                  }}
+                />
+              }
+            />
+          ))}
+        </ListGroup>
+      </Sheet>
       <Sheet visible={sheet === 'name'} onClose={() => setSheet(null)} title="Display name">
         <TextField value={name} onChangeText={setName} placeholder="Your name" maxLength={120} autoFocus />
         <Button

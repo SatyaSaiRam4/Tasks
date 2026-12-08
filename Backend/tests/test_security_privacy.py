@@ -105,7 +105,7 @@ def test_profiles_are_private_by_default_and_indistinguishable_from_missing(clie
 
 def test_public_profile_respects_each_visibility_toggle(client, auth):
     sam, sam_user = register(client, email="sam@example.com", name="Sam")
-    client.patch(f"{API}/users/me/settings", json={"is_public_profile": True, "show_best_streak": False, "show_achievements": False}, headers=sam)
+    client.patch(f"{API}/users/me/settings", json={"is_public_profile": True, "accept_guidelines": True, "show_best_streak": False, "show_achievements": False}, headers=sam)
     res = client.get(f"{API}/users/search", params={"public_id": sam_user["public_id"].lower()}, headers=auth)
     assert res.status_code == 200
     body = res.json()
@@ -129,7 +129,7 @@ def test_profile_photo_upload_limits_and_privacy(client, auth):
     assert own.status_code == 200 and own.content == PNG and own.headers["content-type"] == "image/png"
     # Others only once the profile is public, and not after the photo is hidden.
     assert client.get(f"{API}{url}", headers=auth).status_code == 404
-    client.patch(f"{API}/users/me/settings", json={"is_public_profile": True}, headers=sam)
+    client.patch(f"{API}/users/me/settings", json={"is_public_profile": True, "accept_guidelines": True}, headers=sam)
     found = client.get(f"{API}/users/search", params={"public_id": sam_user["public_id"]}, headers=auth).json()
     assert found["photo_url"] == url
     assert client.get(f"{API}{url}", headers=auth).status_code == 200

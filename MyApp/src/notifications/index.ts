@@ -13,6 +13,7 @@
  *
  * Notification bodies never contain Vault content.
  */
+import { NativeModules, Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import notifee, {
   AndroidCategory,
@@ -305,4 +306,27 @@ export async function hasExactAlarmPermission(): Promise<boolean> {
 
 export function openExactAlarmSettings(): Promise<void> {
   return notifee.openAlarmPermissionSettings();
+}
+
+export function openNotificationSettings(): Promise<void> {
+  return notifee.openNotificationSettings();
+}
+
+interface AlarmModule {
+  canUseFullScreenIntent(): Promise<boolean>;
+  openFullScreenIntentSettings(): Promise<boolean>;
+}
+const alarmModule = (NativeModules as { MemoAlarm?: AlarmModule }).MemoAlarm;
+
+/**
+ * Android 14+: whether alarms may show full screen over the lock screen. If
+ * not, they still ring, as an ordinary notification.
+ */
+export async function canShowFullScreenAlarms(): Promise<boolean> {
+  if (Platform.OS !== 'android' || !alarmModule) return true;
+  return alarmModule.canUseFullScreenIntent().catch(() => true);
+}
+
+export async function openFullScreenAlarmSettings(): Promise<void> {
+  if (alarmModule) await alarmModule.openFullScreenIntentSettings();
 }

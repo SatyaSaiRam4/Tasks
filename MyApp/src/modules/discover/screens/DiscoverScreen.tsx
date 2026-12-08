@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Pressable, Share, StyleSheet, Text, TextInput, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import Toast from '@ant-design/react-native/lib/toast';
 import { brand, colors, font, gradients, radius, spacing, type as t } from '../../../theme';
 import { Screen } from '../../../components/Screen';
 import { ScreenHeader } from '../../../components/ScreenHeader';
@@ -10,15 +11,37 @@ import { EmptyState, FadeIn, Skeleton } from '../../../components/Feedback';
 import { Gradient } from '../../../components/Gradient';
 import { Icon } from '../../../components/Icon';
 import { errorStatus, getErrorMessage } from '../../../utils/apiError';
-import { useGetMeQuery, useLazySearchUserQuery, useUpdateSettingsMutation } from '../../users/usersApi';
+import { ConfirmSheet, SelectSheet } from '../../../components/Sheet';
+import {
+  useBlockUserMutation,
+  useGetMeQuery,
+  useLazySearchUserQuery,
+  useReportUserMutation,
+  type ReportReason,
+} from '../../users/usersApi';
+import { useGoPublic } from '../../users/GoPublic';
 import { AchievementBadge } from '../../streaks/screens/AchievementsScreen';
 
 const RECENT_KEY = '@rememberly/recent_friend_searches';
 
+type MenuChoice = ReportReason | 'BLOCK';
+const MENU: { value: MenuChoice; label: string; description?: string }[] = [
+  { value: 'NAME', label: 'Report name or ID', description: 'Offensive, or pretends to be someone' },
+  { value: 'PHOTO', label: 'Report photo' },
+  { value: 'SPAM', label: 'Report spam' },
+  { value: 'OTHER', label: 'Report something else' },
+  { value: 'BLOCK', label: 'Block', description: 'You won’t see each other' },
+];
+
 /** Search: find another user by their User ID and see their streak; below, your own ID. */
 export function DiscoverScreen() {
   const me = useGetMeQuery();
-  const [updateSettings] = useUpdateSettingsMutation();
+  const { setPublic, sheet: guidelinesSheet, needsAcceptance, askToAccept } = useGoPublic();
+  const [report] = useReportUserMutation();
+  const [block] = useBlockUserMutation();
+  const [menu, setMenu] = useState(false);
+  const [confirmBlock, setConfirmBlock] = useState(false);
+  const [blockedId, setBlockedId] = useState<string | null>(null);
   const [id, setId] = useState('');
   const [recent, setRecent] = useState<string[]>([]);
   const [search, { data, error, isFetching, isError, isUninitialized }] = useLazySearchUserQuery();
@@ -34,10 +57,41 @@ export function DiscoverScreen() {
     const clean = value.trim().toUpperCase();
     if (clean.length < 3) return;
     setId(clean);
+    setBlockedId(null);
     search(clean);
     const next = [clean, ...recent.filter(r => r !== clean)].slice(0, 5);
     setRecent(next);
     AsyncStorage.setItem(RECENT_KEY, JSON.stringify(next)).catch(() => undefined);
+  };
+
+  const choose = (choice: MenuChoice) => {
+    setMenu(false);
+    if (!data) return;
+    if (choice === 'BLOCK') {
+      setConfirmBlock(true);
+      return;
+    }
+    report({ publicId: data.public_id, reason: choice })
+      .unwrap()
+      .then(() => Toast.success('Thanks. We’ll review it.', 2))
+      .catch(err => Toast.fail(getErrorMessage(err), 3));
+  };
+
+  const doBlock = () => {
+    setConfirmBlock(false);
+    if (!data) return;
+    const blocked = data.public_id;
+    block(blocked)
+      .unwrap()
+      .then(() => {
+        Toast.success('Blocked', 2);
+        setId('');
+        const next = recent.filter(r => r !== blocked);
+        setRecent(next);
+        AsyncStorage.setItem(RECENT_KEY, JSON.stringify(next)).catch(() => undefined);
+        setBlockedId(blocked);
+      })
+      .catch(err => Toast.fail(getErrorMessage(err), 3));
   };
 
   return (
@@ -88,7 +142,7 @@ export function DiscoverScreen() {
             title={errorStatus(error) === 404 ? 'No one found' : 'Search failed'}
             message={errorStatus(error) === 404 ? 'Check the ID. Your friend may also need to turn on “Let friends find me”.' : getErrorMessage(error)}
           />
-        ) : data ? (
+        ) : data && data.public_id !== blockedId ? (
           <FadeIn>
             <Card>
               <View style={styles.row}>
@@ -97,6 +151,7 @@ export function DiscoverScreen() {
                   <Text style={t.heading}>{data.display_name}</Text>
                   <Text style={styles.publicId}>{data.public_id}</Text>
                 </View>
+                <IconButton icon="more" variant="plain" accessibilityLabel="Report or block" onPress={() => setMenu(true)} />
               </View>
 
               {data.current_streak !== null || data.best_streak !== null ? (
@@ -147,16 +202,28 @@ export function DiscoverScreen() {
         <View style={[styles.row, styles.toggleRow]}>
           <View style={styles.flex}>
             <Text style={[t.bodyStrong, { color: colors.heroText }]}>Let friends find me</Text>
-            <Text style={[t.caption, { color: colors.heroTextSecondary }]}>{isPublic ? 'Friends can see your streak.' : 'Nobody can find you right now.'}</Text>
+            <Text style={[t.caption, { color: colors.heroTextSecondary }]} onPress={needsAcceptance ? askToAccept : undefined}>{needsAcceptance ? 'Hidden until you accept the Community Guidelines. Tap to accept.' : isPublic ? 'Friends can see your streak.' : 'Nobody can find you right now.'}</Text>
           </View>
           <Toggle
             value={isPublic}
-            onChange={v => updateSettings({ is_public_profile: v })}
+            onChange={setPublic}
             accessibilityLabel="Let friends find me"
           />
         </View>
       </Card>
 
+      {guidelinesSheet}
+      <SelectSheet<MenuChoice> visible={menu} title={data?.display_name ?? ''} options={MENU} value={null} onSelect={choose} onClose={() => setMenu(false)} />
+      <ConfirmSheet
+        visible={confirmBlock}
+        icon="lock"
+        destructive
+        title={`Block ${data?.display_name ?? ''}?`}
+        message="You won’t see each other’s profile or photo. You can unblock in Settings."
+        confirmLabel="Block"
+        onConfirm={doBlock}
+        onCancel={() => setConfirmBlock(false)}
+      />
     </Screen>
   );
 }

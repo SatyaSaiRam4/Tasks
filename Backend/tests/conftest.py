@@ -29,6 +29,8 @@ engine = create_engine(TEST_DATABASE_URL)
 TestingSession = sessionmaker(bind=engine, autocommit=False, autoflush=False)
 
 TABLES = [
+    "user_blocks",
+    "profile_reports",
     "account_deletion_codes",
     "whatsapp_inbound_seen",
     "whatsapp_usage",

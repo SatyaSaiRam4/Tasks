@@ -159,15 +159,22 @@ def delete_reminder(db: Session, user_id: UUID, reminder_id: UUID) -> None:
     db.commit()
 
 
+# Matches auto_complete_due's 30 minutes: anything later is closed, never sent.
+WHATSAPP_MAX_LATE = timedelta(minutes=30)
+
+
 def get_due_whatsapp_reminders(db: Session) -> list[Reminder]:
     """Used by the background worker: active reminders whose time has arrived
-    and whose WhatsApp side-channel hasn't been sent yet."""
+    and whose WhatsApp side-channel hasn't been sent yet. Never more than
+    WHATSAPP_MAX_LATE late: after a pause (WHATSAPP_SENDING_ENABLED=false, or
+    both servers asleep) old reminders are closed, not sent hours late."""
     now = datetime.now(UTC)
     stmt = select(Reminder).where(
         Reminder.status == ReminderStatus.ACTIVE,
         Reminder.whatsapp_status == WhatsAppStatus.PENDING,
         Reminder.completed_at.is_(None),
         Reminder.remind_at <= now,
+        Reminder.remind_at > now - WHATSAPP_MAX_LATE,
     )
     return list(db.scalars(stmt))
 

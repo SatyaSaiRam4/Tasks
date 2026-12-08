@@ -141,9 +141,10 @@ android {
     }
 }
 
-// react-native-razorpay's checkout asks for the newest standard-core
-// ("latest.integration"), which makes every build look it up online: a short
-// network blip then fails the build. Pinned to the version in use.
+// Only matters for builds made with MEMO_WITH_RAZORPAY=1 (react-native.config.js;
+// Play builds leave Razorpay out). Its checkout asks for the newest
+// standard-core ("latest.integration"), which makes every build look it up
+// online: a short network blip then fails the build. Pinned to the version in use.
 configurations.all {
     resolutionStrategy.force "com.razorpay:standard-core:1.7.23"
 }

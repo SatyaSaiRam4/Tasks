@@ -18,11 +18,36 @@ import { Skeleton } from '../../../components/Feedback';
 import { errorCode, getErrorMessage } from '../../../utils/apiError';
 import { formatFullDate, fromDateKey, toDateKey } from '../../../utils/date';
 import {
+  canShowFullScreenAlarms,
   cancelReminderNotification,
   hasExactAlarmPermission,
+  hasNotificationPermission,
   openExactAlarmSettings,
+  openFullScreenAlarmSettings,
+  openNotificationSettings,
   scheduleReminderNotification,
 } from '../../../notifications';
+
+/** What to ask after saving, if anything: at most one prompt, most important first. */
+type Prompt = 'notifications' | 'exact' | 'fullscreen';
+const PROMPTS: Record<Prompt, { title: string; message: string; open: () => Promise<void> }> = {
+  notifications: {
+    title: 'Turn on notifications',
+    message: 'Notifications are off for Memo, so this reminder can’t appear or ring. Turn them on in settings.',
+    open: openNotificationSettings,
+  },
+  exact: {
+    title: 'For on-time reminders',
+    message: 'Allow “Alarms & reminders” so Android doesn’t deliver your reminders late.',
+    open: openExactAlarmSettings,
+  },
+  fullscreen: {
+    title: 'Show alarms on the lock screen',
+    message:
+      'To fill the screen when it rings, like a clock alarm, allow “Full-screen notifications” for Memo. If you don’t, the alarm still rings, as a normal notification.',
+    open: openFullScreenAlarmSettings,
+  },
+};
 import {
   useCreateReminderMutation,
   useDeleteReminderMutation,
@@ -33,7 +58,7 @@ import type { RootStackParamList } from '../../../navigation/RootNavigator';
 import { WhatsAppVerify } from '../WhatsAppVerify';
 import type { ContactStatus } from '../whatsappApi';
 import { allowanceLine, useGetWhatsAppPlanQuery } from '../../subscriptions/subscriptionsApi';
-import { PLAN_PURCHASE_ENABLED } from '../../../config/env';
+import { PLAN_PURCHASE_ENABLED, WHATSAPP_REMINDERS_ENABLED } from '../../../config/env';
 
 /** A bare 10-digit number is almost always an Indian mobile number typed without +91. */
 function normalizeWhatsapp(raw: string): string {
@@ -68,10 +93,12 @@ export function ReminderEditorScreen() {
   const [day, setDay] = useState(params?.date && params.date >= todayKey ? params.date : todayKey);
   const [time, setTime] = useState<string | null>(params?.date && params.date > todayKey ? '09:00:00' : defaultTime());
   const [whatsapp, setWhatsapp] = useState(false);
+  // Shown when WhatsApp is offered, or when this reminder already has a number.
+  const [hadWhatsapp, setHadWhatsapp] = useState(false);
   const [waStatus, setWaStatus] = useState<ContactStatus>('NONE');
   const [alarm, setAlarm] = useState(false);
   const [number, setNumber] = useState('');
-  const [alarmPrompt, setAlarmPrompt] = useState(false);
+  const [alarmPrompt, setAlarmPrompt] = useState<Prompt | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // The account's WhatsApp allowance (3 free, then the plan), while WhatsApp is on.
@@ -87,6 +114,7 @@ export function ReminderEditorScreen() {
     setDay(toDateKey(when));
     setTime(`${pad(when.getHours())}:${pad(when.getMinutes())}:00`);
     setWhatsapp(Boolean(r.whatsapp_number));
+    setHadWhatsapp(Boolean(r.whatsapp_number));
     setAlarm(r.alarm_enabled);
     setNumber(r.whatsapp_number ?? '');
   }, [existing.data]);
@@ -123,7 +151,14 @@ export function ReminderEditorScreen() {
         await scheduleReminderNotification(saved.id, saved.title, saved.note, new Date(saved.remind_at), saved.alarm_enabled);
       }
       Toast.success(editing ? 'Saved.' : 'Reminder set.', 1.2);
-      if (!(await hasExactAlarmPermission())) setAlarmPrompt(true);
+      const ask: Prompt | null = !(await hasNotificationPermission())
+        ? 'notifications'
+        : !(await hasExactAlarmPermission())
+          ? 'exact'
+          : saved.alarm_enabled && !(await canShowFullScreenAlarms())
+            ? 'fullscreen'
+            : null;
+      if (ask) setAlarmPrompt(ask);
       else navigation.goBack();
     } catch (err) {
       setError(getErrorMessage(err, 'Could not save this reminder.'));
@@ -192,9 +227,11 @@ export function ReminderEditorScreen() {
             icon="bell"
             iconColor={colors.danger}
             title="Ring like an alarm"
-            subtitle="Loud sound until you press Stop. Change the sound in Settings."
+            subtitle="Rings loudly until you press Stop, for up to the length set in Settings."
             right={<Toggle value={alarm} onChange={setAlarm} accessibilityLabel="Ring like an alarm" />}
+            last={!(WHATSAPP_REMINDERS_ENABLED || hadWhatsapp)}
           />
+          {WHATSAPP_REMINDERS_ENABLED || hadWhatsapp ? (
           <ListRow
             icon="message"
             subtitle="In addition to the notification on this device"
@@ -203,6 +240,7 @@ export function ReminderEditorScreen() {
             right={<Toggle value={whatsapp} onChange={setWhatsapp} accessibilityLabel="Also send on WhatsApp" />}
             last
           />
+          ) : null}
         </ListGroup>
         {whatsapp ? (
           <View style={styles.mtLg}>
@@ -229,18 +267,19 @@ export function ReminderEditorScreen() {
       </View>
 
       <ConfirmSheet
-        visible={alarmPrompt}
-        icon="clock"
-        title="For on-time reminders"
-        message="Allow 'Alarms & reminders' so Android doesn't deliver your reminders late."
+        visible={Boolean(alarmPrompt)}
+        icon={alarmPrompt === 'notifications' ? 'bell' : 'clock'}
+        title={alarmPrompt ? PROMPTS[alarmPrompt].title : ''}
+        message={alarmPrompt ? PROMPTS[alarmPrompt].message : undefined}
         confirmLabel="Open settings"
         cancelLabel="Not now"
         onConfirm={() => {
-          setAlarmPrompt(false);
-          openExactAlarmSettings().finally(() => navigation.goBack());
+          const open = alarmPrompt ? PROMPTS[alarmPrompt].open : null;
+          setAlarmPrompt(null);
+          (open ? open() : Promise.resolve()).catch(() => undefined).finally(() => navigation.goBack());
         }}
         onCancel={() => {
-          setAlarmPrompt(false);
+          setAlarmPrompt(null);
           navigation.goBack();
         }}
       />

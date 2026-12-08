@@ -33,6 +33,7 @@ from app.core.config import (
     MSG91_WHATSAPP_INTEGRATED_NUMBER,
     MSG91_WHATSAPP_NAMESPACE,
     MSG91_WHATSAPP_TEMPLATE_NAME,
+    WHATSAPP_SENDING_ENABLED,
 )
 
 MSG91_WHATSAPP_URL = "https://api.msg91.com/api/v5/whatsapp/whatsapp-outbound-message/bulk/"
@@ -42,7 +43,8 @@ logger = logging.getLogger("msg91")
 
 def is_configured() -> bool:
     return bool(
-        MSG91_AUTH_KEY
+        WHATSAPP_SENDING_ENABLED
+        and MSG91_AUTH_KEY
         and MSG91_WHATSAPP_INTEGRATED_NUMBER
         and MSG91_WHATSAPP_TEMPLATE_NAME
         and MSG91_WHATSAPP_NAMESPACE

@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, File, Query, Response, UploadFile
+from fastapi import APIRouter, Depends, File, Query, Response, UploadFile, status
 from sqlalchemy.orm import Session
 
 from app.core import rate_limit
@@ -6,8 +6,8 @@ from app.core.deps import get_current_user
 from app.db.session import get_db
 from app.modules.auth.models import User
 
-from . import service
-from .schemas import MeOut, MyProfileOut, ProfileUpdate, PublicProfileOut, SettingsOut, SettingsUpdate
+from . import moderation, service
+from .schemas import BlockedUserOut, MeOut, MyProfileOut, ProfileUpdate, PublicProfileOut, ReportIn, SettingsOut, SettingsUpdate
 
 router = APIRouter(prefix="/users", tags=["users"])
 
@@ -70,7 +70,34 @@ def search(
     db: Session = Depends(get_db),
 ):
     rate_limit.hit(f"user-search:{current_user.id}", limit=20, window_seconds=60)
-    return service.public_profile(db, public_id)
+    return service.public_profile(db, public_id, current_user)
+
+
+@router.get("/me/blocked", response_model=list[BlockedUserOut])
+def blocked(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    return moderation.blocked_list(db, current_user)
+
+
+@router.post("/{public_id}/report", status_code=status.HTTP_204_NO_CONTENT)
+def report(
+    public_id: str,
+    payload: ReportIn,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    rate_limit.hit(f"report:{current_user.id}", limit=5, window_seconds=60)
+    moderation.report(db, current_user, public_id, payload.reason, payload.note)
+
+
+@router.post("/{public_id}/block", status_code=status.HTTP_204_NO_CONTENT)
+def block(public_id: str, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    rate_limit.hit(f"block:{current_user.id}", limit=30, window_seconds=60)
+    moderation.block(db, current_user, public_id)
+
+
+@router.delete("/{public_id}/block", status_code=status.HTTP_204_NO_CONTENT)
+def unblock(public_id: str, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    moderation.unblock(db, current_user, public_id)
 
 
 @router.get("/{public_id}/photo")

@@ -70,6 +70,30 @@ export interface AdminPlan {
   provider_order_id: string;
 }
 
+export type ModerationAction = 'DISMISS' | 'HIDE_PHOTO' | 'RESET_NAME' | 'MAKE_PRIVATE' | 'LOCK_PUBLIC' | 'DISABLE_ACCOUNT';
+
+export interface AdminReport {
+  id: string;
+  reason: 'NAME' | 'PHOTO' | 'SPAM' | 'OTHER';
+  note: string | null;
+  status: 'OPEN' | 'ACTIONED' | 'DISMISSED';
+  action: ModerationAction | null;
+  created_at: string;
+  resolved_at: string | null;
+  reported_name: string;
+  reporter_public_id: string | null;
+  user_id: string;
+  user_public_id: string | null;
+  user_display_name: string | null;
+  user_email: string | null;
+  user_avatar: string | null;
+  user_photo_url: string | null;
+  user_is_active: boolean;
+  photo_hidden: boolean;
+  public_locked: boolean;
+  open_reports: number;
+}
+
 export const adminApi = baseApi.injectEndpoints({
   endpoints: builder => ({
     getAdminDashboard: builder.query<AdminDashboardOut, void>({
@@ -129,6 +153,20 @@ export const adminApi = baseApi.injectEndpoints({
       query: () => '/admin/payments',
       providesTags: ['AdminMoney'],
     }),
+    /** Reports about public profiles (open ones by default). */
+    listAdminReports: builder.query<AdminReport[], { status?: string } | void>({
+      query: arg => ({ url: '/admin/reports', params: { status: arg?.status ?? 'OPEN' } }),
+      providesTags: ['AdminReport'],
+    }),
+    /** Acts on the reported user and closes every open report about them. */
+    resolveAdminReport: builder.mutation<void, { id: string; action: ModerationAction }>({
+      query: ({ id, action }) => ({ url: `/admin/reports/${id}/resolve`, method: 'POST', body: { action } }),
+      invalidatesTags: ['AdminReport', 'AdminDashboard', { type: 'AdminUser', id: 'LIST' }],
+    }),
+    setAdminRestrictions: builder.mutation<{ photo_hidden: boolean; public_locked: boolean }, { userId: string; photo_hidden?: boolean; public_locked?: boolean }>({
+      query: ({ userId, ...body }) => ({ url: `/admin/users/${userId}/restrictions`, method: 'PATCH', body }),
+      invalidatesTags: ['AdminReport'],
+    }),
     listAdminPlans: builder.query<AdminPlan[], void>({
       query: () => '/admin/whatsapp-plans',
       providesTags: ['AdminMoney'],
@@ -137,6 +175,9 @@ export const adminApi = baseApi.injectEndpoints({
 });
 
 export const {
+  useListAdminReportsQuery,
+  useResolveAdminReportMutation,
+  useSetAdminRestrictionsMutation,
   useListAdminRedemptionsQuery,
   useMarkRedemptionPaidMutation,
   useRejectRedemptionMutation,

@@ -7,7 +7,8 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 
 from app.api.router import api_router
-from app.core.config import FRONTEND_ORIGIN
+from app.core import log_redaction
+from app.core.config import EXPOSE_API_DOCS, FRONTEND_ORIGIN
 from app.db.session import SessionLocal, test_connection
 from app.modules.auth.service import seed_admin
 from app.modules.pages.router import router as pages_router
@@ -27,7 +28,18 @@ async def lifespan(app: FastAPI):
     stop_reminder_worker()
 
 
-app = FastAPI(title="Memo API", version="2.0.0", lifespan=lifespan)
+log_redaction.install()
+
+
+
+def docs_settings(enabled: bool) -> dict:
+    """Interactive API docs only outside production (or with EXPOSE_API_DOCS=true)."""
+    if enabled:
+        return {"docs_url": "/docs", "redoc_url": "/redoc", "openapi_url": "/openapi.json"}
+    return {"docs_url": None, "redoc_url": None, "openapi_url": None}
+
+
+app = FastAPI(title="Memo API", version="2.0.0", lifespan=lifespan, **docs_settings(EXPOSE_API_DOCS))
 
 # Compress JSON bodies over 1 KB (plan grids, dashboards); small replies skip it.
 app.add_middleware(GZipMiddleware, minimum_size=1000)

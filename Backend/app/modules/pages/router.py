@@ -1,18 +1,39 @@
-"""Public web pages app stores ask for (APKPure, Google Play): the privacy
-policy (/privacy) and a page where anyone can delete their Memo account
-without the app (/account/delete). Plain HTML, no sign-in, served by this backend so they're
-up whenever the API is. The contact address is SUPPORT_EMAIL."""
+"""Public web pages app stores ask for (Google Play, APKPure): the privacy
+policy, terms, data retention, community guidelines, WhatsApp consent, support,
+open-source licenses, and a page where anyone can delete their Memo account
+without the app (/account/delete). Plain HTML, no sign-in, served by this
+backend so they're up whenever the API is.
 
+The texts live in ./policies as Markdown, the one source for these pages and
+the Play Store documents (play-store/03-legal-and-policies). {{contact}} becomes
+SUPPORT_EMAIL and {{developer}} becomes DEVELOPER_NAME."""
+
+from functools import cache
 from html import escape
+from pathlib import Path
 
 from fastapi import APIRouter
 from fastapi.responses import HTMLResponse
 
 from app.core import config
 
+from .markdown import render
+
 router = APIRouter(include_in_schema=False)
 
-UPDATED = "16 October 2026"
+POLICY_DIR = Path(__file__).parent / "policies"
+
+# path -> (Markdown file, page title, menu label)
+PAGES = {
+    "/privacy": ("privacy.md", "Memo – Privacy Policy", "Privacy"),
+    "/terms": ("terms.md", "Memo – Terms of Use", "Terms"),
+    "/data-retention": ("data-retention.md", "Memo – Data Retention", "Data retention"),
+    "/community-guidelines": ("community-guidelines.md", "Memo – Community Guidelines", "Community guidelines"),
+    "/whatsapp-consent": ("whatsapp-consent.md", "Memo – WhatsApp Consent", "WhatsApp consent"),
+    "/account/delete": ("account-deletion.md", "Memo – Delete your account", "Delete account"),
+    "/support": ("support.md", "Memo – Support", "Support"),
+    "/licenses": ("licenses.md", "Memo – Open-source licenses", "Licenses"),
+}
 
 STYLE = """
 <style>
@@ -21,7 +42,16 @@ STYLE = """
   main { max-width: 720px; margin: 0 auto; padding: 32px 20px 64px; }
   h1 { font-size: 30px; margin: 0 0 4px; } h2 { font-size: 20px; margin: 28px 0 8px; }
   .muted { color: #6b6f7d; font-size: 14px; }
+  h3 { font-size: 17px; margin: 20px 0 6px; }
   li { margin: 4px 0; } a { color: #8a6a1f; }
+  code { font-size: 14px; background: rgba(127,127,127,.15); padding: 1px 5px; border-radius: 5px; }
+  .table { overflow-x: auto; margin: 12px 0; }
+  table { border-collapse: collapse; width: 100%; font-size: 15px; }
+  th, td { text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #e3dccb; }
+  th { font-weight: 700; }
+  nav { margin-top: 48px; padding-top: 16px; border-top: 1px solid #e3dccb; font-size: 14px; }
+  nav a { display: inline-block; margin: 4px 14px 4px 0; }
+  a:focus-visible, button:focus-visible, input:focus-visible { outline: 3px solid #d4af6a; outline-offset: 2px; }
   form { background: #fff; border: 1px solid #e3dccb; border-radius: 14px; padding: 20px; margin: 20px 0; }
   label { display: block; font-weight: 600; margin: 12px 0 6px; }
   input { width: 100%; box-sizing: border-box; font-size: 16px; padding: 12px; border: 1px solid #cfc6b1; border-radius: 10px; }
@@ -32,6 +62,7 @@ STYLE = """
     body { background: #0b1122; color: #efe9dc; } form { background: #141b30; border-color: #2a3350; }
     input { background: #0b1122; color: #efe9dc; border-color: #2a3350; } a { color: #d4af6a; } .muted { color: #9aa1b4; }
     button { background: #d4af6a; color: #0b1122; }
+    th, td, nav { border-color: #2a3350; }
   }
 </style>
 """
@@ -44,108 +75,54 @@ def _contact() -> str:
     return "the developer contact address on the page where you downloaded Memo"
 
 
-def _page(title: str, body: str) -> HTMLResponse:
+def _developer() -> str:
+    return escape(config.DEVELOPER_NAME) if config.DEVELOPER_NAME else "Memo's developer"
+
+
+@cache
+def _policy_html(file: str) -> str:
+    return render((POLICY_DIR / file).read_text(encoding="utf-8"))
+
+
+def policy(path: str) -> str:
+    """The page's text as HTML, with the contact and developer filled in."""
+    return _policy_html(PAGES[path][0]).replace("{{contact}}", _contact()).replace("{{developer}}", _developer())
+
+
+def _menu(current: str) -> str:
+    here = ' aria-current="page"'
+    links = " ".join(
+        f'<a href="{path}"{here if path == current else ""}>{escape(label)}</a>' for path, (_, _, label) in PAGES.items()
+    )
+    return f'<nav aria-label="Memo policies">{links}</nav>'
+
+
+def _page(path: str, body: str) -> HTMLResponse:
     return HTMLResponse(
         f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1"><title>{escape(title)}</title>{STYLE}</head>
-<body><main>{body}</main></body></html>"""
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>{escape(PAGES[path][1])}</title>{STYLE}</head>
+<body><main>{body}{_menu(path)}</main></body></html>"""
     )
 
 
-@router.get("/privacy", response_class=HTMLResponse)
-def privacy() -> HTMLResponse:
-    return _page(
-        "Memo – Privacy Policy",
-        f"""
-<h1>Memo Privacy Policy</h1>
-<p class="muted">Last updated {UPDATED}</p>
-<p>Memo helps you keep plans, daily tasks, reminders, streaks and private notes. This policy explains what
-information Memo collects, why, who helps us process it, and the choices you have. Memo does not sell your
-data and does not show ads.</p>
+def _policy_route(path: str):
+    def show() -> HTMLResponse:
+        return _page(path, policy(path))
 
-<h2>What we collect</h2>
-<ul>
-  <li><b>Account:</b> your name, email address and password (stored only as a secure hash), or your Google
-      account's name and email if you sign in with Google. Your time zone, so reminders and streaks follow your day.</li>
-  <li><b>What you create:</b> plans, tasks, reminders, streak history, achievements, settings and an optional
-      profile photo.</li>
-  <li><b>Private Vault:</b> notes, photos and voice notes you save in the Vault, encrypted on our servers and
-      protected by your Vault PIN.</li>
-  <li><b>WhatsApp reminders:</b> phone numbers you add for WhatsApp reminders and the reminder text sent to
-      them. For each number, whether its owner replied YES or STOP (kept so that a STOP is always respected).
-      Replies sent to Memo's WhatsApp number (kept for 7 days, numbers masked, to run and check the service),
-      and, for numbers that wrote something other than YES or STOP, when Memo last sent its automatic answer.</li>
-  <li><b>Wallet:</b> the mobile number you give to receive a streak reward payout, and the payout records.</li>
-  <li><b>Payments:</b> buying a WhatsApp plan is not available yet. When it is, Memo will keep each
-      payment's amount, status and reference; card and UPI details are handled by the payment provider and
-      never reach Memo.</li>
-  <li><b>Microphone:</b> used only when you record a voice note in the Vault.</li>
-  <li><b>Approximate location:</b> if you allow it, your phone's rough (city-level) location is used on your
-      phone to show the weather on the Home screen. It is sent to the weather service (rounded to about 1 km),
-      and your phone's built-in location service (which may use Google) turns it into a city name. It is
-      <b>never</b> sent to or stored on Memo's servers.</li>
-  <li><b>Server logs:</b> like most online services, our servers record requests (including the IP address
-      and time) in short-lived logs, used to keep the service running and secure.</li>
-  <li><b>Notifications and alarms:</b> scheduled on your phone; their content stays on your device.</li>
-</ul>
+    return show
 
-<h2>How we use it</h2>
-<p>Only to provide Memo's features: keeping your data in sync, sending the reminders you set (on your phone and
-on WhatsApp to numbers that agreed), working out streaks and rewards, paying out rewards you redeem, sign-in and
-account security (for example emailing sign-up, password-reset and account-deletion codes), and preventing abuse.</p>
 
-<h2>Who helps us</h2>
-<ul>
-  <li>Render (servers) and Supabase (database), where Memo's data is stored.</li>
-  <li>MSG91, which sends WhatsApp messages for Memo through WhatsApp (Meta) and passes on replies.</li>
-  <li>Our email provider, which delivers sign-in and account emails.</li>
-  <li>Google, if you choose to sign in with Google.</li>
-  <li>Open-Meteo, which returns the weather for an approximate location sent from your phone.</li>
-  <li>Razorpay, for WhatsApp plan payments once they are offered (not yet).</li>
-</ul>
-<p>They process data only to provide their service to Memo. We share information otherwise only if the law requires it.</p>
-
-<h2>How long we keep it</h2>
-<p>Your data is kept while you have an account. Plans and tasks are removed the day after they end, done
-reminders after 7 days, and Vault notes in the bin after 30 days. When you delete your account, everything that
-belongs to it is deleted at once (copies in our hosting provider's backups expire on their own schedule). Kept
-without your name: payment records, where accounting rules require them, and each WhatsApp number's YES or STOP
-answer, so that a STOP is still respected.</p>
-
-<h2>Your choices</h2>
-<ul>
-  <li>You can edit or delete your plans, tasks, reminders and Vault notes at any time in the app.</li>
-  <li>You can turn off location, microphone and notifications in your phone's settings; Memo keeps working without them.</li>
-  <li>Anyone can reply STOP to Memo's WhatsApp messages to stop receiving them.</li>
-  <li><b>Delete your account:</b> in the app (Settings → Account → Delete account) or on the web at
-      <a href="/account/delete">/account/delete</a>.</li>
-</ul>
-
-<h2>Security</h2>
-<p>Data travels over encrypted connections (HTTPS). Passwords are hashed, Vault content is encrypted, and staff
-admin screens never show Vault content.</p>
-
-<h2>Children</h2>
-<p>Memo is not directed at children under 13 and does not knowingly collect their data.</p>
-
-<h2>Changes and contact</h2>
-<p>If this policy changes, the date above changes too. Questions or requests: {_contact()}.</p>
-""",
-    )
+for _path in PAGES:
+    if _path != "/account/delete":  # has its own route below, with the deletion form
+        router.add_api_route(_path, _policy_route(_path), methods=["GET"], response_class=HTMLResponse)
 
 
 @router.get("/account/delete", response_class=HTMLResponse)
 def delete_account_page() -> HTMLResponse:
     return _page(
-        "Memo – Delete your account",
+        "/account/delete",
         f"""
-<h1>Delete your Memo account</h1>
-<p>You can do this in the app (Settings → Account → Delete account) or here. We'll email a 6-digit code to the
-account's address to make sure it's yours.</p>
-<p><b>Deleting is permanent.</b> It removes your account and everything in it: plans, tasks, reminders (including
-their WhatsApp numbers), streaks and badges, wallet points and payout requests, Vault notes, photos and voice
-notes, and your profile. Kept without your name: payment records, where accounting rules require them, and each
-WhatsApp number's YES or STOP answer, so that a STOP is still respected.</p>
+{policy("/account/delete")}
 
 <form id="step1">
   <label for="email">Your account's email</label>
@@ -161,7 +138,6 @@ WhatsApp number's YES or STOP answer, so that a STOP is still respected.</p>
   <div class="msg" id="msg2"></div>
 </form>
 
-<p class="muted">Need help? Contact {_contact()}. <a href="/privacy">Privacy policy</a></p>
 
 <script>
   const api = "/api/v1/auth/delete-account";

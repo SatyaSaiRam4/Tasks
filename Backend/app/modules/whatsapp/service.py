@@ -286,6 +286,15 @@ def _message_id(item, parent) -> str | None:
     return None
 
 
+def token_matches(given: str, secrets_: list[str]) -> bool:
+    """The webhook secret check: constant-time against every accepted secret
+    (more than one only during a rotation). Nothing matches when none is set."""
+    import hmac
+
+    given_bytes = (given or "").encode()
+    return bool(given) and any(hmac.compare_digest(given_bytes, s.encode()) for s in secrets_)
+
+
 def first_time(db: Session, message_id: str | None) -> bool:
     """Records a WhatsApp message id; False if any server has already handled it."""
     if not message_id:

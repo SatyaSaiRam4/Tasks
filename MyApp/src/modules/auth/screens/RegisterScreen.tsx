@@ -10,6 +10,7 @@ import { useRegisterMutation } from '../authApi';
 import type { RootStackParamList } from '../../../navigation/RootNavigator';
 import { AuthLayout } from './AuthLayout';
 import { GoogleButton } from '../../../components/GoogleButton';
+import { LegalNote } from './LegalNote';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
@@ -100,6 +101,7 @@ export function RegisterScreen() {
       />
       <Button label="Create account" onPress={submit} disabled={!canSubmit} loading={isLoading} size="lg" iconRight="arrow-right" />
       <GoogleButton onError={setError} />
+      <LegalNote action="By creating an account" />
     </AuthLayout>
   );
 }
