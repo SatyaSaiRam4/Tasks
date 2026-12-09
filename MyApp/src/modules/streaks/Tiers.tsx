@@ -259,6 +259,10 @@ export function TierRow({ best, size = 58 }: { best: number; size?: number }) {
  * All six badges as one small, even row (no names), for tight spots like the
  * Home streak card. Earned ones shine; tap any for its steps.
  */
+// Six names share one row: on narrow phones or with big system text they
+// shrink to fit their own badge rather than run into the next one.
+const FIT_NAME = { numberOfLines: 1, adjustsFontSizeToFit: true, minimumFontScale: 0.7, maxFontSizeMultiplier: 1.15 } as const;
+
 export function BadgeStrip({
   best,
   size = 30,
@@ -286,7 +290,7 @@ export function BadgeStrip({
               <View key={tier.key} style={[styles.stripCell, styles.revealCell]}>
                 <RevealBadge tier={tier} size={size} onDone={() => onRevealed?.(index)} />
                 {labels ? (
-                  <Text style={[styles.stripName, labels === 'hero' && styles.stripNameHero]} numberOfLines={1}>
+                  <Text style={[styles.stripName, labels === 'hero' && styles.stripNameHero]} {...FIT_NAME}>
                     {tier.name}
                   </Text>
                 ) : null}
@@ -309,7 +313,7 @@ export function BadgeStrip({
               {labels ? (
                 <Text
                   style={[styles.stripName, labels === 'hero' && styles.stripNameHero, !earned && styles.stripNameLocked]}
-                  numberOfLines={1}
+                  {...FIT_NAME}
                 >
                   {tier.name}
                 </Text>
@@ -583,11 +587,15 @@ const styles = StyleSheet.create({
     borderRadius: 2.5,
   },
   stripCell: {
+    // Equal shares of the row, so all six fit even on a 320dp phone.
+    flex: 1,
+    minWidth: 0,
     alignItems: 'center',
     gap: 3,
-    minWidth: 44,
   },
   stripName: {
+    alignSelf: 'stretch',
+    textAlign: 'center',
     ...font.semibold,
     fontSize: 9.5,
     letterSpacing: 0.3,

@@ -289,8 +289,21 @@ function ReminderRow({
   return (
     <View style={styles.line}>
       <View style={styles.timeCol}>
-        <Text style={[styles.time, failed && { color: colors.danger }, done && styles.timeDone]}>{clock}</Text>
-        {meridiem ? <Text style={styles.meridiem}>{meridiem}</Text> : null}
+        {/* The time is already large and its column is fixed, so it barely grows with the system font. */}
+        <Text
+          style={[styles.time, failed && { color: colors.danger }, done && styles.timeDone]}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.8}
+          maxFontSizeMultiplier={1.1}
+        >
+          {clock}
+        </Text>
+        {meridiem ? (
+          <Text style={styles.meridiem} maxFontSizeMultiplier={1.15}>
+            {meridiem}
+          </Text>
+        ) : null}
       </View>
       <View style={styles.thread}>
         <View style={[styles.node, done && styles.nodeDone, failed && styles.nodeLate]} />
@@ -304,7 +317,7 @@ function ReminderRow({
         style={({ pressed }) => [styles.row, done && styles.rowDone, pressed && styles.pressed]}
       >
         <View style={styles.flex}>
-          <Text style={[t.bodyStrong, done && styles.strike]} numberOfLines={2}>
+          <Text style={[t.bodyStrong, done && styles.strike]} numberOfLines={3}>
             {r.title}
           </Text>
           {r.note ? (
@@ -341,7 +354,7 @@ function Tag({ label, color, dot, icon }: { label: string; color: string; dot?: 
     <View style={[styles.tag, { borderColor: withAlpha(color, 0.4), backgroundColor: withAlpha(color, 0.1) }]}>
       {dot ? <View style={[styles.tagDot, { backgroundColor: color }]} /> : null}
       {icon ? <Icon name="message" size={10} color={color} strokeWidth={2} /> : null}
-      <Text style={[styles.tagText, { color: colors.isDark ? color : colors.text }]} numberOfLines={1}>
+      <Text style={[styles.tagText, { color: colors.isDark ? color : colors.text }]} numberOfLines={1} maxFontSizeMultiplier={1.15}>
         {label}
       </Text>
     </View>

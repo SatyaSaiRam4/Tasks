@@ -145,7 +145,9 @@ export function Segmented<T extends string>({
             accessibilityState={{ selected }}
             style={styles.segment}
           >
-            <Text style={[styles.segmentText, selected && styles.segmentTextOn]}>{o.label}</Text>
+            <Text style={[styles.segmentText, selected && styles.segmentTextOn]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
+              {o.label}
+            </Text>
             {o.count !== undefined ? (
               <Text style={[styles.segmentCount, selected && styles.segmentCountOn]}>{o.count}</Text>
             ) : null}
@@ -456,6 +458,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   segmentText: {
+    flexShrink: 1,
     ...font.semibold,
     fontSize: 14,
     color: colors.textSecondary,

@@ -274,7 +274,14 @@ export function SettingsScreen() {
                     {accent === key ? <Icon name="check" size={14} color={colors.onPrimary} strokeWidth={2.6} /> : null}
                   </Gradient>
                 </View>
-                <Text style={[styles.swatchLabel, accent === key && styles.swatchLabelOn]} numberOfLines={1}>
+                <Text
+                  style={[styles.swatchLabel, accent === key && styles.swatchLabelOn]}
+                  numberOfLines={1}
+                  // Five names share one row: shrink a little on small phones rather than cut them.
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.7}
+                  maxFontSizeMultiplier={1.15}
+                >
                   {ACCENTS[key].label}
                 </Text>
               </Pressable>
@@ -442,7 +449,7 @@ export function SettingsScreen() {
       <View style={styles.version}>
         <Wordmark />
         <Text style={styles.versionTag}>Your days, beautifully kept</Text>
-        <Text style={[t.micro, styles.versionText]}>Version 2.1</Text>
+        <Text style={[t.micro, styles.versionText]}>Version 2.2</Text>
       </View>
 
       {guidelinesSheet}
@@ -645,6 +652,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   swatchLabel: {
+    alignSelf: 'stretch',
+    textAlign: 'center',
+    paddingHorizontal: 2,
     ...font.semibold,
     fontSize: 10.5,
     color: colors.textTertiary,

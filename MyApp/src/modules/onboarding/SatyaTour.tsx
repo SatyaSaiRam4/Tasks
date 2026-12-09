@@ -34,9 +34,9 @@ const STEPS: Step[] = [
     gesture: 'think',
   },
   {
-    tab: 'HomeTab',
+    tab: 'RoutinesTab',
     title: () => '3. Tick when you finish',
-    text: 'On Home, under Today, tap the circle next to a habit when you have done it.',
+    text: 'Open a goal and tick the box in today’s gold column when you have done a habit.',
     gesture: 'nod',
   },
   {

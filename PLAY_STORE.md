@@ -61,7 +61,7 @@ Memo helps you remember what matters, and keep going.
 
 🎯 GOALS WITH SMALL DAILY HABITS
 • Set a goal with a date, like "Get fit in 30 days"
-• Add small daily habits, like "Walk 20 minutes", and tick them right on Home
+• Add small daily habits, like "Walk 20 minutes"
 • Tick them off each day and see your progress
 
 🔥 STREAKS AND BADGES
@@ -76,6 +76,7 @@ Memo helps you remember what matters, and keep going.
 
 ✨ AND MORE
 • Melo, a friendly guide who shows you around and cheers you on
+• Today's news in Telugu and English, with links to the publishers' own sites
 • Today's weather on your Home screen (optional, approximate location only)
 • Home-screen widgets with your streak
 • Find friends by User ID and see their streak (only if they turn on their public profile; report or block anyone)
@@ -90,7 +91,7 @@ We don't sell your data. You can delete your account and everything in it at any
 **Feature graphic:** 1024 × 500 PNG or JPG: `play-store/04-graphics/feature-graphic/feature-1024x500.png`. The 512 icon: `play-store/04-graphics/app-icon/icon-512x512.png`.
 
 **Phone screenshots:** 2 to 8, PNG or JPG, 9:16 (for example 1080 × 1920). Suggested order:
-1. Home (streak, today's habits, Melo)
+1. Home (streak, goals, Melo)
 2. A reminder ringing like an alarm
 3. Reminder editor with "Ring like an alarm" and "Also send on WhatsApp"
 4. A goal with its daily habits
@@ -270,8 +271,9 @@ Choose **Alarm** (core functionality: the user sets alarm-style reminders for a 
 What's new:
 • Repeating reminders: every day, week, month or year (birthdays, bills, subscriptions)
 • "Plans" are now Goals, and "tasks" are Daily habits
-• Tick today's habits right on Home, under Today
-• A goal shows today's list first; its history is below
+• A fresh look for your goals on Home
+• Today's news in Telugu and English: tap 📰 in Melo's corner
+• Looks right on small phones and with large text
 </en-GB>
 ```
 First release (2.1) notes, for reference: Welcome to Memo! • Reminders that can ring like an alarm • Reminders on WhatsApp, to a number that agreed • Goals with small daily habits • Streaks and badges to keep you going • A private Vault locked with your PIN • Report or block any public profile
