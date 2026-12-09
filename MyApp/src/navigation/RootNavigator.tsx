@@ -180,7 +180,14 @@ function FloatingTabBar({ active, onPress }: ChromeProps) {
               <View style={!focused && styles.tabIconIdle}>
                 <RealIcon name={tab.icon} size={focused ? 26 : 23} />
               </View>
-              <Text style={[styles.tabLabel, focused && styles.tabLabelActive]} numberOfLines={1}>
+              <Text
+                style={[styles.tabLabel, focused && styles.tabLabelActive]}
+                numberOfLines={1}
+                // "Reminders" nearly fills its tab on 320dp phones; shrink a little rather than cut it.
+                adjustsFontSizeToFit
+                minimumFontScale={0.8}
+                maxFontSizeMultiplier={1.15}
+              >
                 {tab.label}
               </Text>
             </Pressable>

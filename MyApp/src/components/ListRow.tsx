@@ -34,8 +34,11 @@ export function ListRow({
     <View style={[styles.row, !last && styles.divider]}>
       {leading}
       {!leading && icon ? <Medallion icon={icon} size={38} color={destructive ? colors.danger : iconColor} /> : null}
-      <View style={styles.text}>
-        <Text style={[t.bodyStrong, destructive && { color: colors.danger }]}>{title}</Text>
+      <View style={value ? styles.textWithValue : styles.text}>
+        {/* On narrow phones a long word ("Achievements") is hyphenated properly, not cut at any letter. */}
+        <Text style={[t.bodyStrong, destructive && { color: colors.danger }]} android_hyphenationFrequency="normal">
+          {title}
+        </Text>
         {subtitle ? <Text style={[t.caption, styles.subtitle]}>{subtitle}</Text> : null}
       </View>
       {value ? (
@@ -93,6 +96,15 @@ const styles = StyleSheet.create({
   text: {
     flex: 1,
   },
+  // With a value beside it the title keeps its own width (so "Display name"
+  // never breaks mid-word on small phones) and the value gets what is left.
+  // (Not `flex: 1`: in React Native that also sets a zero starting width,
+  // which is what squeezed the title before.)
+  textWithValue: {
+    flexGrow: 1,
+    flexShrink: 0,
+    maxWidth: '60%',
+  },
   subtitle: {
     marginTop: 2,
   },
@@ -100,7 +112,9 @@ const styles = StyleSheet.create({
     ...font.medium,
     color: colors.textSecondary,
     fontSize: 14,
+    flexShrink: 1,
     maxWidth: '45%',
+    textAlign: 'right',
   },
   pressed: {
     opacity: 0.6,

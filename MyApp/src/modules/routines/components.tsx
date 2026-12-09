@@ -81,18 +81,20 @@ export function CategoryCard({ track, onPress, style }: { track: Track; onPress:
       <View style={styles.cardRow}>
         <Monogram name={track.name} color={color} size={44} done={allDone} />
         <View style={styles.flex}>
+          {/* Name, progress and the day badge each get their own line, so none is cut short on small phones. */}
           <Text style={styles.cardTitle} numberOfLines={1}>
             {track.name}
           </Text>
-          <Text style={[t.caption, styles.cardMeta, allDone && { color: colors.success }]} numberOfLines={1}>
+          <Text style={[t.caption, styles.cardMeta, allDone && { color: colors.success }]} numberOfLines={2}>
             {todayLine(track)}
           </Text>
+          <Pill
+            label={stageLabel(track)}
+            color={active ? colors.gold : colors.textSecondary}
+            background={active ? colors.goldSoft : colors.glassStrong}
+            style={styles.cardPill}
+          />
         </View>
-        <Pill
-          label={stageLabel(track)}
-          color={active ? colors.gold : colors.textSecondary}
-          background={active ? colors.goldSoft : colors.glassStrong}
-        />
         <Icon name="chevron-right" size={18} color={colors.textTertiary} />
       </View>
       {active && track.today_required > 0 ? (
@@ -105,7 +107,7 @@ export function CategoryCard({ track, onPress, style }: { track: Track; onPress:
 const STEPS: { icon: IconName; title: string; text: string }[] = [
   { icon: 'flag', title: 'Set a goal', text: 'Something you want by a date, like “Get fit in 30 days”.' },
   { icon: 'list', title: 'Add daily habits', text: 'Small things you’ll do every day for it, like “Walk 20 minutes”.' },
-  { icon: 'check-circle', title: 'Tick them every day', text: 'On Home or here. Do all of a goal’s habits today = +1 streak.' },
+  { icon: 'check-circle', title: 'Tick them every day', text: 'Do all of a goal’s habits today to grow your streak.' },
 ];
 
 /** Three numbered steps that explain goals to someone new. */
@@ -331,6 +333,10 @@ const styles = StyleSheet.create({
     ...font.bold,
     textAlign: 'center',
     includeFontPadding: false,
+  },
+  cardPill: {
+    alignSelf: 'flex-start',
+    marginTop: spacing.sm,
   },
   cardTitle: {
     ...t.bodyStrong,

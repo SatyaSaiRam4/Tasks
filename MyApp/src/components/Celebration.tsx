@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { AccessibilityInfo, Animated, Dimensions, Easing, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AccessibilityInfo, Animated, Easing, Modal, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { brand, colors, gradients, radius, spacing, type as t } from '../theme';
 import { Emblem } from './Emblem';
 import { Eyebrow } from './ScreenHeader';
@@ -31,7 +31,6 @@ export function useCelebration() {
   return useContext(CelebrationContext);
 }
 
-const { width: W, height: H } = Dimensions.get('window');
 const PARTICLES = 26;
 
 /** Queues celebrations (day secured, achievement, Track completed) and shows them one at a time. */
@@ -55,6 +54,8 @@ export function CelebrationProvider({ children }: { children: React.ReactNode })
 }
 
 function CelebrationOverlay({ spec, onDone }: { spec: CelebrationSpec; onDone: () => void }) {
+  // Read each time, so the burst stays centred after rotating or unfolding the phone.
+  const { width: W, height: H } = useWindowDimensions();
   const { reduced } = useMotion();
   const appear = useRef(new Animated.Value(0)).current;
   const burst = useRef(new Animated.Value(0)).current;

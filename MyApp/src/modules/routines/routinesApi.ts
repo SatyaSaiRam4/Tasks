@@ -228,7 +228,7 @@ export const routinesApi = baseApi.injectEndpoints({
 
 /**
  * Once the server confirms a tick (or untick), shows it in every cached goal
- * table and on Home's Today list straight away, so the box goes from spinner to tick without waiting
+ * table and in Home's cached data straight away, so the box goes from spinner to tick without waiting
  * for the table to reload.
  */
 async function markToday(
@@ -251,7 +251,7 @@ async function markToday(
       }),
     );
   }
-  // Home's Today list too.
+  // Home's cached counts too (the widget and Melo read them).
   api.dispatch(
     streaksApi.util.updateQueryData('getDashboard', undefined, dash => {
       for (const group of dash.agenda.groups) {

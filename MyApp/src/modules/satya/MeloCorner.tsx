@@ -166,7 +166,13 @@ export function MeloCorner({ tip, mood }: { tip: string; mood: MeloMood }) {
         accessibilityLabel={`Melo says: ${tip}. Tap to say hi.`}
       />
       {weather && phase === 'ready' ? (
-        <Text style={styles.weather} pointerEvents="none" accessibilityLabel={`Weather: ${weatherCare(weather)}`}>
+        <Text
+          style={styles.weather}
+          pointerEvents="none"
+          numberOfLines={1}
+          maxFontSizeMultiplier={1.15}
+          accessibilityLabel={`Weather: ${weatherCare(weather)}`}
+        >
           {weatherLabel(weather)}
         </Text>
       ) : null}
@@ -177,7 +183,10 @@ export function MeloCorner({ tip, mood }: { tip: string; mood: MeloMood }) {
           { left, bottom, opacity: bubble, transform: [{ scale: bubble.interpolate({ inputRange: [0, 1], outputRange: [0.7, 1] }) }] },
         ]}
       >
-        <Text style={styles.bubbleText}>{spot?.text}</Text>
+        {/* Melo's stage has a fixed height, so the bubble grows only a little with big system text. */}
+        <Text style={styles.bubbleText} maxFontSizeMultiplier={1.15}>
+          {spot?.text}
+        </Text>
         <View style={[styles.tail, { left: tail - 7 }]} />
       </Animated.View>
     </View>
@@ -200,6 +209,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: 2,
     right: spacing.xs,
+    maxWidth: '60%',
     fontSize: 11.5,
     color: colors.textSecondary,
     opacity: 0.8,

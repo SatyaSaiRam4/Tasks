@@ -103,7 +103,9 @@ function Stat({ icon, color, label, value }: { icon: 'flame' | 'trophy' | 'check
     <View style={styles.stat}>
       <Icon name={icon} size={16} color={color} strokeWidth={1.8} />
       <AnimatedNumber value={value} style={styles.statValue} />
-      <Text style={styles.statLabel}>{label}</Text>
+      <Text style={styles.statLabel} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
+        {label}
+      </Text>
     </View>
   );
 }

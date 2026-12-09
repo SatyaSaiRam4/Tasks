@@ -111,13 +111,12 @@ Home is the first tab. It shows:
 - **The streak card:** today's points (`+n`), the streak number under an
   animated flame, the best streak, the six streak badges in a row, and a
   link to the Wallet.
-- **Today:** every goal with something due today and its daily habits,
-  ticked right on Home (the same tick as on the goal's screen, so Quick or
-  Standard mode applies). Unfinished goals come first; a goal already done
-  today folds into one line; after 8 habits a "n more habits" link opens the
-  Goals tab. With nothing due it offers to create the first goal, or to add
-  habits to a goal that has none. The tick shows at once (the cached Home
-  data is updated when the server confirms).
+- **My goals:** active and upcoming goals (`n / 10`) as tiles; tap one to
+  open it. Each tile has a fine gold ring that fills as today's habits are
+  ticked, the goal's initial in serif inside it (a tick once today is done),
+  its name, and one line: "2 of 3 today · Day 4/30", "Done today", "Nothing
+  today", "Add habits" or "Starts soon". Habits are ticked on the goal's own
+  screen, not on Home.
 - **Next reminder:** its title, date and time.
 - **Melo's corner** at the bottom (see [2.9](#29-welcome-story-tour-and-melo)),
   with the real weather shown lightly behind him.
@@ -139,10 +138,9 @@ The code and API still say track and action, see the [glossary](#14-glossary).)
 - **Daily habits** repeat every day inside the goal's period, like "Walk 20
   minutes". A habit may end earlier than its goal.
 - A goal's screen shows today's progress ring and "Day X of Y", the "Add
-  habit" button, then **Today** (today's habits as a plain list to tick; tap
-  a name to rename or delete it) and **History** (the grid of habits by date,
-  today's column in gold).
-- **Ticking a habit** (on Home or on the goal): in *Quick* mode (the default)
+  habit" button, then a grid of its habits by date (today's column in gold
+  to tick; tap a name to rename or delete it).
+- **Ticking a habit**: in *Quick* mode (the default)
   one tap ticks it; in *Standard* mode the app asks "Did you do it today?"
   first. Only today can be ticked; past days are locked, which keeps streaks
   honest.
@@ -519,8 +517,9 @@ access to anyone's Vault.
 | State and data | Redux Toolkit + RTK Query. `src/api/baseApi.ts` adds the tokens, refreshes an expired session once, and locks the Vault if the server says so. Data is kept 5 minutes after a screen closes |
 | On-device cache | `src/api/persistCache.ts` keeps the last data per user (never the Vault or admin data) so screens open instantly and refresh in the background; cleared on logout |
 | Backend URLs | `src/config/env.ts`: release builds use **two** servers, `https://tasks-wvlv.onrender.com` (preferred) and `https://tasks-singapore.onrender.com` (backup) (same code, same database), and `src/api/servers.ts` picks whichever is up (see [10.1](#101-backend-on-render)); debug builds use the local address when `USE_LOCAL_API` is true |
-| Navigation | `src/navigation/RootNavigator.tsx`: five tabs (Home, Plans, Reminders, Vault, Profile) inside a root stack with the pushed screens (plan detail and editor, reminder editor, Vault note, streak history, find a friend, settings, Why Memo?, wallet, change password, admin) |
+| Navigation | `src/navigation/RootNavigator.tsx`: five tabs (Home, Goals, Reminders, Vault, Profile) inside a root stack with the pushed screens (goal detail and editor, reminder editor, Vault note, streak history, find a friend, settings, Why Memo?, wallet, change password, admin) |
 | Layout | Phones: floating tab bar. Tablets: centred tab bar and two columns. Wide windows: a navigation rail |
+| Small phones and big text | Checked down to 320dp wide with the system font at 1.3×. Text stops growing at 1.3× (`src/app/react-native.tsx`; metro.config.js sends the app's `react-native` imports there). Home's goal tiles go one per row below about 360dp |
 | Design system | `src/theme/` "Midnight & Champagne": `palette.ts` (colours, light and dark themes, accents), `typography.ts` (Cormorant Garamond for display, Manrope for UI), `tokens.ts` (spacing, radius, motion), `index.ts` (applied once at start-up, before any screen is created) |
 | Bottom sheets | Drawn in the main window by `components/SheetHost.tsx` (not a Modal). A sheet with a focused text field moves to the top, clear of the keyboard |
 | Notifications | `react-native-notify-kit`: reminders, task reminders, the streak warning and alarms, scheduled on the phone. `BackgroundSync` keeps them up to date while signed in |
@@ -966,7 +965,7 @@ and open `web/story/index.html?scene=3&at=6` (scene number, seconds).
 | Backend | `alembic check` | Confirms the models and migrations match |
 | App | `npx tsc --noEmit` | Type check |
 | App | `npm run lint` | ESLint |
-| App | `npm test` | Jest (app render, badge rules, Home's Today list, repeating reminder times, WhatsApp plan and wallet screens) |
+| App | `npm test` | Jest (app render, badge rules, repeating reminder times, WhatsApp plan and wallet screens) |
 | App | `cd android && ./gradlew assembleDebug` | Android build |
 
 A quick disposable database with Docker:
