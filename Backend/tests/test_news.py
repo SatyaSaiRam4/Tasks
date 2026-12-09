@@ -15,9 +15,11 @@ API = "/api/v1"
 HINDU = next(f for f in FEEDS if f.key == "hindu-india")
 
 RSS = b"""<?xml version="1.0" encoding="UTF-8"?>
-<rss version="2.0"><channel><title>The Hindu</title>
+<rss version="2.0" xmlns:media="http://search.yahoo.com/mrss/"><channel><title>The Hindu</title>
 <item>
   <title><![CDATA[Rains lash <b>Hyderabad</b> &amp; nearby districts]]></title>
+  <description><![CDATA[<p>Heavy <b>rain</b> closed schools in three districts on Wednesday.</p>]]></description>
+  <media:thumbnail url="http://ichef.bbci.co.uk/ace/ws/240/pic.jpg" width="240"/>
   <link>https://www.thehindu.com/news/rains/article1.ece</link>
   <pubDate>Wed, 09 Dec 2026 10:30:00 +0530</pubDate>
 </item>
@@ -48,6 +50,23 @@ def test_parse_keeps_headline_source_time_and_safe_links_only():
     assert items[1].url.startswith("https://")  # http upgraded
     assert items[0].source == "The Hindu" and items[0].lang == "en"
     assert items[0].published_at is not None and items[0].published_at.isoformat() == "2026-12-09T05:00:00+00:00"
+    # The publisher's own summary (tags stripped) and picture (https, sharper BBC size).
+    assert items[0].summary == "Heavy rain closed schools in three districts on Wednesday."
+    assert items[0].image == "https://ichef.bbci.co.uk/ace/ws/480/pic.jpg"
+    assert items[1].summary is None and items[1].image is None
+
+
+def test_summary_is_cut_short_and_pictures_come_from_img_tags():
+    long_text = "word " * 200
+    body = f"""<rss><channel><item><title>T</title><link>https://www.thehindu.com/a</link>
+      <description>{long_text}</description>
+      <encoded>&lt;img src="https://th-i.thgim.com/pic.jpg"&gt;</encoded>
+      </item><item><title>U</title><link>https://www.thehindu.com/b</link>
+      <description>&lt;img src="javascript:alert(1)"&gt;</description></item></channel></rss>""".encode()
+    first, second = parse_feed(body, HINDU)
+    assert first.summary is not None and len(first.summary) <= service.SUMMARY_MAX + 1 and first.summary.endswith("…")
+    assert first.image == "https://th-i.thgim.com/pic.jpg"
+    assert second.image is None
 
 
 def test_parse_refuses_entities_and_garbage():

@@ -9,6 +9,10 @@ export interface Headline {
   source: string;
   lang: 'te' | 'en';
   published_at: string | null;
+  /** The publisher's own short summary from its feed, when it gives one. */
+  summary: string | null;
+  /** The story's picture (https), when the feed has one. */
+  image: string | null;
 }
 
 export interface News {

@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { colors, font, radius, spacing, type as t } from '../../../theme';
 import { Screen } from '../../../components/Screen';
@@ -9,7 +11,10 @@ import { EmptyState, ErrorState, FadeIn, SkeletonList } from '../../../component
 import { getErrorMessage } from '../../../utils/apiError';
 import { formatDayMonth, toDateKey } from '../../../utils/date';
 import { NEWS_LANG_STORAGE_KEY } from '../../../utils/storage';
+import type { RootStackParamList } from '../../../navigation/RootNavigator';
 import { useGetNewsQuery, type Headline, type NewsLang } from '../newsApi';
+
+type Nav = NativeStackNavigationProp<RootStackParamList>;
 
 const LANGS: { value: NewsLang; label: string }[] = [
   { value: 'te', label: 'తెలుగు' },
@@ -31,18 +36,18 @@ function ago(iso: string | null): string {
   return formatDayMonth(toDateKey(then));
 }
 
-/** Stories open on the publisher's own site, in the browser. */
-function openStory(url: string) {
-  if (!url.startsWith('https://')) return;
-  Linking.openURL(url).catch(() => undefined);
-}
-
 /**
  * Today's headlines in Telugu and English, from publishers' public feeds
- * (BBC Telugu, Sakshi, NTV Telugu, The Hindu, BBC News). Opened from Melo's
- * corner on Home. The language choice is remembered on this phone.
+ * (BBC Telugu, Sakshi, NTV Telugu, The Hindu, BBC News), each with the
+ * publisher's own summary and picture. Tapping one reads the full story
+ * inside Memo (NewsArticleScreen). Opened from Melo's corner on Home. The
+ * language choice is remembered on this phone.
  */
 export function NewsScreen() {
+  const navigation = useNavigation<Nav>();
+  const read = (h: Headline) => {
+    if (h.url.startsWith('https://')) navigation.navigate('NewsArticle', { url: h.url, source: h.source });
+  };
   const [lang, setLang] = useState<NewsLang | null>(null);
   useEffect(() => {
     AsyncStorage.getItem(NEWS_LANG_STORAGE_KEY)
@@ -69,34 +74,83 @@ export function NewsScreen() {
         <EmptyState icon="info" title="No headlines right now" message="Pull down to try again in a little while." />
       ) : (
         <FadeIn>
-          <View style={styles.list}>
-            {data.items.map((h, i) => (
-              <Story key={h.url} item={h} last={i === data.items.length - 1} />
-            ))}
-          </View>
-          <Text style={[t.caption, styles.note]}>Headlines from the publishers’ public feeds. Tap one to read it on their site.</Text>
+          <Lead item={data.items[0]} onPress={() => read(data.items[0])} />
+          {data.items.length > 1 ? (
+            <View style={styles.list}>
+              {data.items.slice(1).map((h, i, rest) => (
+                <Story key={h.url} item={h} last={i === rest.length - 1} onPress={() => read(h)} />
+              ))}
+            </View>
+          ) : null}
+          <Text style={[t.caption, styles.note]}>From the publishers’ public feeds. Stories open as the publisher shows them.</Text>
         </FadeIn>
       )}
     </Screen>
   );
 }
 
-function Story({ item, last }: { item: Headline; last: boolean }) {
+function Meta({ item }: { item: Headline }) {
   const when = ago(item.published_at);
   return (
+    <Text style={styles.meta} numberOfLines={1}>
+      {item.source}
+      {when ? ` · ${when}` : ''}
+    </Text>
+  );
+}
+
+/** A picture that quietly disappears if it fails to load. */
+function Picture({ uri, style }: { uri: string | null; style: object }) {
+  const [broken, setBroken] = useState(false);
+  if (!uri || broken) return null;
+  return <Image source={{ uri }} style={style} resizeMode="cover" onError={() => setBroken(true)} accessibilityIgnoresInvertColors />;
+}
+
+/** The newest story, large, with its picture on top. */
+function Lead({ item, onPress }: { item: Headline; onPress: () => void }) {
+  return (
     <Pressable
-      onPress={() => openStory(item.url)}
-      accessibilityRole="link"
-      accessibilityLabel={`${item.title}. ${item.source}${when ? `, ${when}` : ''}. Opens in your browser.`}
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`${item.title}. ${item.source}. Read the story.`}
+      style={({ pressed }) => [styles.lead, pressed && styles.pressed]}
+    >
+      <Picture uri={item.image} style={styles.leadImage} />
+      <View style={styles.leadBody}>
+        <Meta item={item} />
+        <Text style={styles.leadTitle} numberOfLines={4}>
+          {item.title}
+        </Text>
+        {item.summary ? (
+          <Text style={styles.summary} numberOfLines={3}>
+            {item.summary}
+          </Text>
+        ) : null}
+      </View>
+    </Pressable>
+  );
+}
+
+function Story({ item, last, onPress }: { item: Headline; last: boolean; onPress: () => void }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`${item.title}. ${item.source}. Read the story.`}
       style={({ pressed }) => [styles.story, !last && styles.divider, pressed && styles.pressed]}
     >
-      <Text style={styles.title} numberOfLines={4}>
-        {item.title}
-      </Text>
-      <Text style={styles.meta} numberOfLines={1}>
-        {item.source}
-        {when ? ` · ${when}` : ''}
-      </Text>
+      <View style={styles.storyText}>
+        <Text style={styles.title} numberOfLines={3}>
+          {item.title}
+        </Text>
+        {item.summary ? (
+          <Text style={styles.summary} numberOfLines={2}>
+            {item.summary}
+          </Text>
+        ) : null}
+        <Meta item={item} />
+      </View>
+      <Picture uri={item.image} style={styles.thumb} />
     </Pressable>
   );
 }
@@ -112,9 +166,48 @@ const styles = StyleSheet.create({
     borderColor: colors.borderStrong,
     paddingHorizontal: spacing.lg,
   },
+  lead: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.goldLine,
+    overflow: 'hidden',
+    marginBottom: spacing.lg,
+  },
+  leadImage: {
+    width: '100%',
+    aspectRatio: 16 / 9,
+    backgroundColor: colors.surfaceAlt,
+  },
+  leadBody: {
+    padding: spacing.lg,
+    gap: 6,
+  },
+  leadTitle: {
+    ...font.serif,
+    fontSize: 22,
+    lineHeight: 28,
+    color: colors.text,
+  },
+  summary: {
+    ...t.caption,
+    lineHeight: 19,
+  },
   story: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.md,
     paddingVertical: spacing.md + 2,
+  },
+  storyText: {
+    flex: 1,
     gap: 4,
+  },
+  thumb: {
+    width: 84,
+    height: 84,
+    borderRadius: radius.md,
+    backgroundColor: colors.surfaceAlt,
   },
   divider: {
     borderBottomWidth: StyleSheet.hairlineWidth,

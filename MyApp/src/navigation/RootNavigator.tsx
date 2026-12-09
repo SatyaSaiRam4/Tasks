@@ -57,6 +57,7 @@ import { TrackEditorScreen } from '../modules/routines/screens/TrackEditorScreen
 import { ConsistencyScreen } from '../modules/streaks/screens/ConsistencyScreen';
 import { AchievementsScreen } from '../modules/streaks/screens/AchievementsScreen';
 import { NewsScreen } from '../modules/news/screens/NewsScreen';
+import { NewsArticleScreen } from '../modules/news/screens/NewsArticleScreen';
 import { RemindersScreen } from '../modules/reminders/screens/RemindersScreen';
 import { ReminderEditorScreen } from '../modules/reminders/screens/ReminderEditorScreen';
 import { VaultScreen } from '../modules/vault/screens/VaultScreen';
@@ -97,6 +98,7 @@ export type RootStackParamList = {
   Consistency: undefined;
   Achievements: undefined;
   News: undefined;
+  NewsArticle: { url: string; source: string };
   ReminderEditor: { reminderId?: string; date?: string } | undefined;
   VaultEntry: { entryId?: string; folder?: string } | undefined;
   Discover: undefined;
@@ -388,6 +390,12 @@ export function RootNavigator() {
   const { isDesktop } = useLayout();
   const keyboardOpen = useKeyboardOpen();
   const [active, setActive] = useState<TabKey>('HomeTab');
+  // The news reader uses the whole screen, so the tab bar steps aside while it's open.
+  const [reading, setReading] = useState(false);
+  const syncRoute = () => {
+    setActive(activeTab());
+    setReading(navigationRef.getCurrentRoute()?.name === 'NewsArticle');
+  };
   const hasRail = Boolean(isAuthenticated && isDesktop);
 
   // Back to the tabs (popping any pushed screens), then to the chosen tab.
@@ -415,6 +423,7 @@ export function RootNavigator() {
           <RootStack.Screen name="Consistency" component={ConsistencyScreen} options={{ animation: 'slide_from_left' }} />
           <RootStack.Screen name="Achievements" component={AchievementsScreen} options={{ animation: 'slide_from_right' }} />
           <RootStack.Screen name="News" component={NewsScreen} options={{ animation: 'slide_from_right' }} />
+          <RootStack.Screen name="NewsArticle" component={NewsArticleScreen} options={{ animation: 'slide_from_right' }} />
           <RootStack.Screen name="ReminderEditor" component={ReminderEditorScreen} options={{ animation: 'slide_from_bottom' }} />
           <RootStack.Screen name="VaultEntry" component={VaultEntryScreen} options={{ animation: 'slide_from_bottom' }} />
           <RootStack.Screen name="Discover" component={DiscoverScreen} options={{ animation: 'slide_from_right' }} />
@@ -434,7 +443,7 @@ export function RootNavigator() {
   );
 
   return (
-    <NavigationContainer ref={navigationRef} theme={navTheme} onReady={() => setActive(activeTab())} onStateChange={() => setActive(activeTab())}>
+    <NavigationContainer ref={navigationRef} theme={navTheme} onReady={syncRoute} onStateChange={syncRoute}>
       <RailContext.Provider value={hasRail}>
         {/* Bottom sheets draw here, in the main window, so they can rise above the keyboard. */}
         <SheetHost>
@@ -446,7 +455,7 @@ export function RootNavigator() {
         ) : (
           <>
             {navigator}
-            {isAuthenticated && !keyboardOpen ? <FloatingTabBar active={active} onPress={goToTab} /> : null}
+            {isAuthenticated && !keyboardOpen && !reading ? <FloatingTabBar active={active} onPress={goToTab} /> : null}
           </>
           )}
         </SheetHost>
