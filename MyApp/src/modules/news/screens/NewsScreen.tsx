@@ -1,8 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { colors, font, radius, spacing, type as t } from '../../../theme';
 import { Screen } from '../../../components/Screen';
 import { ScreenHeader } from '../../../components/ScreenHeader';
@@ -10,9 +9,9 @@ import { Segmented } from '../../../components/Controls';
 import { EmptyState, ErrorState, FadeIn, SkeletonList } from '../../../components/Feedback';
 import { getErrorMessage } from '../../../utils/apiError';
 import { formatDayMonth, toDateKey } from '../../../utils/date';
-import { NEWS_LANG_STORAGE_KEY } from '../../../utils/storage';
 import type { RootStackParamList } from '../../../navigation/RootNavigator';
 import { useGetNewsQuery, type Headline, type NewsLang } from '../newsApi';
+import { useNewsLang } from '../useNewsLang';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
@@ -48,16 +47,7 @@ export function NewsScreen() {
   const read = (h: Headline) => {
     if (h.url.startsWith('https://')) navigation.navigate('NewsArticle', { url: h.url, source: h.source });
   };
-  const [lang, setLang] = useState<NewsLang | null>(null);
-  useEffect(() => {
-    AsyncStorage.getItem(NEWS_LANG_STORAGE_KEY)
-      .catch(() => null)
-      .then(saved => setLang(saved === 'te' || saved === 'en' || saved === 'all' ? saved : 'all'));
-  }, []);
-  const choose = (next: NewsLang) => {
-    setLang(next);
-    AsyncStorage.setItem(NEWS_LANG_STORAGE_KEY, next).catch(() => undefined);
-  };
+  const [lang, choose] = useNewsLang();
 
   const { data, isLoading, isError, error, refetch, isFetching } = useGetNewsQuery(lang ?? 'all', { skip: !lang });
   const loading = !lang || isLoading || (isFetching && !data);
@@ -99,11 +89,25 @@ function Meta({ item }: { item: Headline }) {
   );
 }
 
-/** A picture that quietly disappears if it fails to load. */
-function Picture({ uri, style }: { uri: string | null; style: object }) {
+/**
+ * A picture that quietly disappears if it fails to load. Small ones are
+ * decoded at their shown size (quicker on Android); the soft background
+ * holds the space while it loads. Home's ticker fetches the first ones ahead.
+ */
+function Picture({ uri, style, small }: { uri: string | null; style: object; small?: boolean }) {
   const [broken, setBroken] = useState(false);
   if (!uri || broken) return null;
-  return <Image source={{ uri }} style={style} resizeMode="cover" onError={() => setBroken(true)} accessibilityIgnoresInvertColors />;
+  return (
+    <Image
+      source={{ uri }}
+      style={style}
+      resizeMode="cover"
+      resizeMethod={small ? 'resize' : 'auto'}
+      fadeDuration={150}
+      onError={() => setBroken(true)}
+      accessibilityIgnoresInvertColors
+    />
+  );
 }
 
 /** The newest story, large, with its picture on top. */
@@ -150,7 +154,7 @@ function Story({ item, last, onPress }: { item: Headline; last: boolean; onPress
         ) : null}
         <Meta item={item} />
       </View>
-      <Picture uri={item.image} style={styles.thumb} />
+      <Picture uri={item.image} style={styles.thumb} small />
     </Pressable>
   );
 }

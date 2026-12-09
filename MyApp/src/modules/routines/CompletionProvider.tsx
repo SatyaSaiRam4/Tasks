@@ -62,7 +62,7 @@ export function CompletionProvider({ children }: { children: React.ReactNode }) 
           subtitle:
             result.current_streak > 1
               ? 'All of today’s goals are done. Brilliant!'
-              : 'All of today’s goals are done. Come back tomorrow to keep it going.',
+              : 'All of today’s goals are done. Each goal you finish in a day adds 1 to your streak. Come back tomorrow to keep it going.',
           stats: [
             { label: 'Current', value: String(result.current_streak) },
             { label: 'Best', value: String(result.best_streak) },
@@ -75,10 +75,15 @@ export function CompletionProvider({ children }: { children: React.ReactNode }) 
           icon: 'flame',
           tone: 'streak',
           eyebrow: 'Goal done for today',
-          title: 'Congrats! You earned 1 streak',
-          subtitle: `${result.plan_name ? `“${result.plan_name}” is done for today. ` : ''}${
-            left > 0 ? `${left} more goal${left === 1 ? '' : 's'} to go today.` : ''
-          }`.trim(),
+          title: 'Congrats! +1 streak',
+          // Early on, say how the streak works: it's the first time they see it.
+          subtitle: [
+            result.plan_name ? `“${result.plan_name}” is done for today.` : '',
+            result.best_streak < 7 ? 'Each goal you finish in a day adds 1 to your streak.' : '',
+            left > 0 ? `${left} more goal${left === 1 ? '' : 's'} to go today.` : '',
+          ]
+            .filter(Boolean)
+            .join(' '),
           stats: [
             { label: 'Current', value: String(result.current_streak) },
             { label: 'Best', value: String(result.best_streak) },
