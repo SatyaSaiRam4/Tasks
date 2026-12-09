@@ -272,7 +272,8 @@ What's new:
 • Repeating reminders: every day, week, month or year (birthdays, bills, subscriptions)
 • "Plans" are now Goals, and "tasks" are Daily habits
 • A fresh look for your goals on Home
-• Today's news in Telugu and English: tap 📰 in Melo's corner
+• Today's news in Telugu and English, gliding along the top of Home
+• Clearer help on how streaks work
 • Looks right on small phones and with large text
 </en-GB>
 ```

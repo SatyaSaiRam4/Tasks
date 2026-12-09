@@ -43,7 +43,7 @@ type StageEvent = { type: 'stop'; kind?: 'tip' | 'shy'; x: number; y: number } |
  * the background or it fails to load, it's loaded again (3 tries, and again
  * each time Home comes back), so he doesn't just vanish.
  */
-export function MeloCorner({ tip, mood, onNews }: { tip: string; mood: MeloMood; onNews?: () => void }) {
+export function MeloCorner({ tip, mood }: { tip: string; mood: MeloMood }) {
   // Melo's show (the ball, the stroll, the peeking) is the heart of Home, so
   // it plays even with Memo's own Reduced motion on; only the phone's system
   // Remove animations setting makes him stand still.
@@ -101,9 +101,7 @@ export function MeloCorner({ tip, mood, onNews }: { tip: string; mood: MeloMood;
     Animated.spring(bubble, { toValue: talking ? 1 : 0, useNativeDriver: true, speed: 16, bounciness: talking ? 8 : 0 }).start();
   }, [talking, bubble]);
 
-  // Today's news is reached from Melo's corner, so it stays even where Melo can't appear.
-  const news = onNews ? <NewsTag onPress={onNews} /> : null;
-  if (phase === 'off') return news ? <View style={styles.newsAlone}>{news}</View> : null;
+  if (phase === 'off') return null;
 
   const onMessage = (data: string) => {
     if (data === 'loaded') {
@@ -167,7 +165,6 @@ export function MeloCorner({ tip, mood, onNews }: { tip: string; mood: MeloMood;
         accessibilityRole="button"
         accessibilityLabel={`Melo says: ${tip}. Tap to say hi.`}
       />
-      {news}
       {weather && phase === 'ready' ? (
         <Text
           style={styles.weather}
@@ -196,58 +193,7 @@ export function MeloCorner({ tip, mood, onNews }: { tip: string; mood: MeloMood;
   );
 }
 
-/** The news tag by itself, for when Melo is switched off in Settings. */
-export function NewsCorner({ onNews }: { onNews: () => void }) {
-  return (
-    <View style={styles.newsAlone}>
-      <NewsTag onPress={onNews} />
-    </View>
-  );
-}
-
-/** A small "Today's news" tag in the corner of Melo's stage. */
-function NewsTag({ onPress }: { onPress: () => void }) {
-  return (
-    <Pressable
-      onPress={onPress}
-      hitSlop={8}
-      accessibilityRole="button"
-      accessibilityLabel="Today's news"
-      style={({ pressed }) => [styles.news, pressed && styles.newsPressed]}
-    >
-      <Text style={styles.newsText} numberOfLines={1} maxFontSizeMultiplier={1.15}>
-        📰 Today’s news ›
-      </Text>
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
-  // Bottom-left: his speech bubble is always above his head, so the two never overlap.
-  news: {
-    position: 'absolute',
-    bottom: spacing.xs,
-    left: spacing.xs,
-    zIndex: 2,
-    paddingHorizontal: spacing.md,
-    paddingVertical: 6,
-    borderRadius: radius.pill,
-    backgroundColor: colors.surface,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.goldLine,
-  },
-  newsPressed: {
-    opacity: 0.6,
-  },
-  newsText: {
-    ...font.semibold,
-    fontSize: 12,
-    color: colors.text,
-  },
-  newsAlone: {
-    height: 44,
-    marginTop: spacing.md,
-  },
   stage: {
     height: STAGE_HEIGHT,
     marginTop: spacing.md,

@@ -162,6 +162,10 @@ def _safe_image(raw: str | None) -> str | None:
     # BBC's feeds point at 240 px pictures; its image server has sharper ones at 480.
     if url.startswith("https://ichef.bbci.co.uk/"):
         url = url.replace("/240/", "/480/", 1)
+    # The Hindu's feeds point at 1200 px pictures (about 140 KB); its 615 px
+    # ones are about a third of that and still sharp on a phone.
+    elif url.startswith("https://th-i.thgim.com/"):
+        url = url.replace("/alternates/LANDSCAPE_1200/", "/alternates/LANDSCAPE_615/", 1)
     return url
 
 

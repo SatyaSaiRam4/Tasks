@@ -25,7 +25,8 @@ import { useListTracksQuery, type Track } from '../../routines/routinesApi';
 import { categoryColor } from '../../routines/components';
 import { BadgeStrip, useBadges } from '../../streaks/Tiers';
 import { hasQueuedForHome, subscribeHomeQueue, takeQueuedForHome } from '../../streaks/homeQueue';
-import { MeloCorner, NewsCorner } from '../../satya/MeloCorner';
+import { MeloCorner } from '../../satya/MeloCorner';
+import { NewsTicker } from '../../news/NewsTicker';
 import { meloMood, satyaMessage } from '../../satya/messages';
 import { useAppSelector } from '../../../app/hooks';
 import { selectIsNewUser } from '../../auth/authSlice';
@@ -151,6 +152,11 @@ export function DashboardScreen() {
   }
 
   const { streak } = data;
+  // Pull to refresh brings in goals made on another phone too.
+  const refresh = () => {
+    refetch();
+    tracks.refetch();
+  };
   const nextReminder = data.upcoming_reminders[0];
   const goals = (tracks.data ?? []).filter(tr => tr.status === 'ACTIVE' || tr.status === 'UPCOMING');
   // At most six tiles keep Home on one screen; the last one opens the rest.
@@ -158,8 +164,12 @@ export function DashboardScreen() {
   const hidden = goals.length - shown.length;
 
   return (
-    <Screen onRefresh={refetch} refreshing={isFetching && !isLoading} scrollRef={scroller}>
+    <Screen onRefresh={refresh} refreshing={isFetching && !isLoading} scrollRef={scroller}>
       <TopBar />
+
+      <FadeIn>
+        <NewsTicker onOpen={() => navigation.navigate('News')} />
+      </FadeIn>
 
       <FadeIn>
         <StreakHero
@@ -167,6 +177,7 @@ export function DashboardScreen() {
           best={streak.best_streak}
           today={streak.today.plans_done}
           lit={streak.today.plans_done > 0}
+          hint={tracks.isLoading ? null : streakHint(streak.best_streak, goals.length, streak.today.plans_due, streak.today.plans_done)}
           onPress={() => navigation.navigate('Consistency')}
           onWallet={() => navigation.navigate('Wallet')}
           reveal={reveal}
@@ -208,11 +219,7 @@ export function DashboardScreen() {
       {/* Melo's corner: he lives at the bottom of Home (off in Settings → Melo on Home). */}
       {meloOnHome && !firstTour ? (
         <FadeIn index={3}>
-          <MeloCorner tip={satyaMessage(data)} mood={meloMood(data)} onNews={() => navigation.navigate('News')} />
-        </FadeIn>
-      ) : !firstTour ? (
-        <FadeIn index={3}>
-          <NewsCorner onNews={() => navigation.navigate('News')} />
+          <MeloCorner tip={satyaMessage(data)} mood={meloMood(data)} />
         </FadeIn>
       ) : null}
     </Screen>
@@ -221,12 +228,23 @@ export function DashboardScreen() {
 
 const MAX_TILES = 6;
 
+/**
+ * One plain line under the streak, for people still learning how it works
+ * (until the first badge, a best streak of 7): what to do today to earn it.
+ */
+function streakHint(best: number, goals: number, due: number, done: number): string | null {
+  if (best >= 7) return null;
+  if (due) return done < due ? 'Tick all of a goal’s habits today to get +1 streak' : 'All done today! Come back tomorrow for more';
+  return goals ? 'Add daily habits to a goal to earn streaks' : 'Create a goal to start your streak';
+}
+
 /** The streak card: today's points, the animated flame with the total, the best; then the wallet hint (while rewards are on). */
 function StreakHero({
   count,
   best,
   today,
   lit,
+  hint,
   onPress,
   onWallet,
   reveal,
@@ -236,13 +254,14 @@ function StreakHero({
   best: number;
   today: number;
   lit: boolean;
+  hint: string | null;
   onPress: () => void;
   onWallet: () => void;
   reveal: number;
   onRevealed: (index: number) => void;
 }) {
   return (
-    <Card tone="hero" onPress={onPress} contentStyle={styles.streak} accessibilityLabel={`Streak ${count}. Today plus ${today}. Best ${best}. Open streak history.`}>
+    <Card tone="hero" onPress={onPress} contentStyle={styles.streak} accessibilityLabel={`Streak ${count}. Today plus ${today}. Best ${best}.${hint ? ` ${hint}.` : ''} Open streak history.`}>
       <Glow color={brand.ember} size={280} intensity={0.18} style={styles.streakGlow} />
       <View style={styles.streakRow}>
         <Stat label="Today" value={`+${today}`} />
@@ -253,6 +272,11 @@ function StreakHero({
         </View>
         <Stat label="Best" value={String(best)} />
       </View>
+      {hint ? (
+        <Text style={styles.hint} maxFontSizeMultiplier={1.15}>
+          {hint}
+        </Text>
+      ) : null}
       <View style={styles.badges}>
         <BadgeStrip best={best} size={28} labels="hero" reveal={reveal} onRevealed={onRevealed} />
       </View>
@@ -507,6 +531,15 @@ const styles = StyleSheet.create({
   streakLabel: {
     ...t.micro,
     color: colors.heroTextSecondary,
+  },
+  hint: {
+    ...font.medium,
+    fontSize: 12.5,
+    lineHeight: 17,
+    color: colors.heroTextSecondary,
+    textAlign: 'center',
+    marginTop: spacing.xs,
+    paddingHorizontal: spacing.md,
   },
   badges: {
     marginTop: spacing.sm,

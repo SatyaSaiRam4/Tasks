@@ -144,3 +144,10 @@ def test_sources_take_turns_and_old_news_is_dropped(client, auth, monkeypatch):
     titles = [h["title"] for h in client.get(f"{API}/news", params={"lang": "en"}, headers=auth).json()["items"]]
     assert titles[:2] == ["hindu 4", "BBC 1"]  # the BBC story isn't buried under The Hindu's five
     assert "stale 1" not in titles
+
+
+def test_hindu_pictures_use_the_lighter_size():
+    big = "https://th-i.thgim.com/public/x/article1.ece/alternates/LANDSCAPE_1200/navy.jpg"
+    assert service._safe_image(big) == big.replace("LANDSCAPE_1200", "LANDSCAPE_615")
+    other = "https://example.com/alternates/LANDSCAPE_1200/a.jpg"
+    assert service._safe_image(other) == other

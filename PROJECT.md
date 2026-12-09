@@ -108,9 +108,15 @@ Tasks/
 
 Home is the first tab. It shows:
 
+- **The news strip** at the top: today's headlines glide right to left,
+  like a TV news ticker; tap it to open News (see [2.13](#213-daily-news)).
 - **The streak card:** today's points (`+n`), the streak number under an
   animated flame, the best streak, the six streak badges in a row, and a
-  link to the Wallet.
+  link to the Wallet. Until the first badge (best streak 7) one plain line
+  under the streak says what to do today: "Create a goal to start your
+  streak", "Add daily habits to a goal to earn streaks", "Tick all of a
+  goal's habits today to get +1 streak" or "All done today! Come back
+  tomorrow for more".
 - **My goals:** active and upcoming goals (`n / 10`) as tiles; tap one to
   open it. Each tile has a fine gold ring that fills as today's habits are
   ticked, the goal's initial in serif inside it (a tick once today is done),
@@ -120,9 +126,7 @@ Home is the first tab. It shows:
   ticked on the goal's own screen, not on Home.
 - **Next reminder:** its title, date and time.
 - **Melo's corner** at the bottom (see [2.9](#29-welcome-story-tour-and-melo)),
-  with the real weather shown lightly behind him and a small
-  **📰 Today's news** tag in its bottom-left corner (see [2.13](#213-daily-news)).
-  The tag stays, on its own, when Melo is switched off or can't be shown.
+  with the real weather shown lightly behind him.
 
 Home is also where new **badges are revealed** and where congratulations
 for achievements and finished goals appear (see [4.2](#42-badges-and-the-home-reveal)).
@@ -159,8 +163,10 @@ The code and API still say track and action, see the [glossary](#14-glossary).)
   ends. Days are judged in the user's own timezone.
 - **Best streak** is the highest score ever reached. Badges and the Wallet
   use it, so a bad day never takes a badge or money away.
-- **Celebrations:** finishing one plan for the day shows "Congrats! You
-  earned 1 streak"; finishing every plan for the day shows "Day complete".
+- **Celebrations:** finishing one plan for the day shows "Congrats! +1
+  streak"; finishing every plan for the day shows "Day complete". Until the
+  first badge they also say "Each goal you finish in a day adds 1 to your
+  streak".
 - **Streak badges** (by best streak): Bronze 7, Silver 30, Gold 100,
   Platinum 250, Diamond 500, Master 1000. Tap a badge to see its steps and
   progress. Home and Profile show them.
@@ -446,7 +452,7 @@ access to anyone's Vault.
 
 ### 2.13 Daily news
 
-The **📰 Today's news** tag in Melo's corner on Home opens **News**: today's
+The **news strip** at the top of Home (`NewsTicker`) opens **News**: today's
 headlines in Telugu and English, with a తెలుగు / English / Both switch that
 the phone remembers. The newest story is a large card with its picture;
 the rest are rows with a thumbnail. Each shows the publisher, how long ago
@@ -457,6 +463,12 @@ if the page fails). Memo never copies or stores the stories themselves:
 the full text is always the publisher's page, ads and paywall included.
 The reader only loads https pages, opens no new windows, blocks file
 access and third-party cookies.
+
+The strip shows the first 8 headlines in the chosen language, about 38 dp
+a second; it pauses while Home isn't on screen and stands still (first
+headline only) with reduced motion. It also loads the first 6 pictures in
+the background, so News opens with them ready. The Hindu's 1200 px pictures
+are swapped for its 615 px ones (a third of the size).
 
 Headlines come from the publishers' public RSS feeds (no API key, no cost),
 listed in `Backend/app/modules/news/service.py`:
