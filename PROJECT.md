@@ -7,7 +7,9 @@ separate apps:
 - **Reminders** that arrive right on the day, even months ahead, as a
   notification, a loud alarm, or (when turned on) a WhatsApp message to a
   number whose owner agreed.
-- **Plans** (goals with an end date) made of small daily **tasks**.
+- **Goals** (something to reach by a date) made of small **daily habits**.
+  (Until version 2.2 the app called these "plans" and "tasks"; some older
+  parts of this document still use those words for the same things.)
 - **Streaks and badges** that reward keeping at it (real-money rewards are
   built but paused).
 - A **private Vault** for notes, voice notes and photos, behind its own PIN.
@@ -28,7 +30,7 @@ everything that is built; this table says what users of the current release
 
 | Feature | Built | In the current Play release | Switch |
 |---|---|---|---|
-| Reminders, alarms (full screen where allowed), plans, tasks, streaks, badges, Vault, widgets, Melo, welcome story, tour | Yes | **On** | — |
+| Reminders, alarms (full screen where allowed), goals, daily habits, streaks, badges, Vault, widgets, Melo, welcome story, tour | Yes | **On** | — |
 | Public profile, search by User ID, report and block, admin moderation | Yes | **On** (profiles private by default; Community Guidelines must be accepted to be visible) | — |
 | Audience | — | **Adults 18+** (terms, privacy policy and the sign-up notice say so; no birth date is stored) | — |
 | WhatsApp reminders (YES/STOP consent) | Yes | **On** for the first Play release (decided 8 Dec 2026): sent only to numbers that replied YES, free and unlimited (`WHATSAPP_UNLIMITED=true`); the MSG91 webhooks must be on in production | `WHATSAPP_REMINDERS_ENABLED` (app); `WHATSAPP_SENDING_ENABLED` (server kill switch, default true; reminders due while off are closed, never sent later, and STOP is still recorded); `WHATSAPP_UNLIMITED` (server: free and unlimited when true) |
@@ -109,29 +111,43 @@ Home is the first tab. It shows:
 - **The streak card:** today's points (`+n`), the streak number under an
   animated flame, the best streak, the six streak badges in a row, and a
   link to the Wallet.
-- **My plans:** active and upcoming plans (`n / 10`); tap one to open it.
+- **Today:** every goal with something due today and its daily habits,
+  ticked right on Home (the same tick as on the goal's screen, so Quick or
+  Standard mode applies). Unfinished goals come first; a goal already done
+  today folds into one line; after 8 habits a "n more habits" link opens the
+  Goals tab. With nothing due it offers to create the first goal, or to add
+  habits to a goal that has none. The tick shows at once (the cached Home
+  data is updated when the server confirms).
 - **Next reminder:** its title, date and time.
 - **Melo's corner** at the bottom (see [2.9](#29-welcome-story-tour-and-melo)),
   with the real weather shown lightly behind him.
 
 Home is also where new **badges are revealed** and where congratulations
-for achievements and finished plans appear (see [4.2](#42-badges-and-the-home-reveal)).
+for achievements and finished goals appear (see [4.2](#42-badges-and-the-home-reveal)).
 
-### 2.2 Plans and tasks
+### 2.2 Goals and daily habits
 
-- A **plan** has a name and a start and end date (7, 21, 30 or 90-day
-  presets, or custom dates). It groups the daily tasks for one goal.
-- A plan is made in two steps: name and length first, then the new plan
-  opens ready for its tasks.
-- **Tasks** repeat daily inside the plan's period. A task may end earlier
-  than its plan.
-- A plan's screen shows today's progress ring, "Day X of Y", then a grid of
-  its tasks by date (today's column in gold to tick), and the add-task box.
-- **Ticking a task:** in *Quick* mode (the default) one tap ticks it; in
-  *Standard* mode the app asks "Did you do it today?" first. Only today can
-  be ticked; past days are locked, which keeps streaks honest.
-- **Limits:** 10 running plans per account, 15 tasks per plan.
-- Changing a plan's dates keeps the days already finished.
+(Called "plans" and "tasks" until version 2.2: closed testers didn't
+understand those words, so the app now says **Goal** and **daily habit**.
+The code and API still say track and action, see the [glossary](#14-glossary).)
+
+- A **goal** has a name and a start and end date (7, 21, 30 or 90-day
+  presets, or custom dates), like "Get fit in 30 days". It groups the daily
+  habits for that goal.
+- A goal is made in two steps: name and length first, then the new goal
+  opens ready for its habits.
+- **Daily habits** repeat every day inside the goal's period, like "Walk 20
+  minutes". A habit may end earlier than its goal.
+- A goal's screen shows today's progress ring and "Day X of Y", the "Add
+  habit" button, then **Today** (today's habits as a plain list to tick; tap
+  a name to rename or delete it) and **History** (the grid of habits by date,
+  today's column in gold).
+- **Ticking a habit** (on Home or on the goal): in *Quick* mode (the default)
+  one tap ticks it; in *Standard* mode the app asks "Did you do it today?"
+  first. Only today can be ticked; past days are locked, which keeps streaks
+  honest.
+- **Limits:** 10 running goals per account, 15 habits per goal.
+- Changing a goal's dates keeps the days already finished.
 
 ### 2.3 Streaks, badges and achievements
 
@@ -173,12 +189,34 @@ for achievements and finished plans appear (see [4.2](#42-badges-and-the-home-re
 
 ### 2.5 Reminders, alarms and WhatsApp
 
-- A reminder has a title, an optional note, a date and time, a priority and
-  an optional link to a plan.
+- A reminder has a title, an optional note, a date and time, a priority,
+  an optional link to a goal, and **Repeat**: *Only once* (default), *Every
+  day*, *Every week*, *Every month* or *Every year*. Under the choice the
+  editor says it plainly, e.g. "Rings on the 5th of every month at 9:00 AM".
+- **Repeating reminders** (birthdays, bills, subscriptions, servicing,
+  document renewals) are one row: `remind_at` is always the **next** time.
+  Once it passes, the worker moves it to the following time instead of
+  marking it done (and arms its WhatsApp message again); marking it done
+  does the same. Every time is counted from `repeat_start` (the first time)
+  in the user's timezone, so the clock time stays put across daylight saving
+  and "the 31st of every month" is the 30th in April and the 31st again in
+  May (29 February → 28 February in other years). Changing the time or the
+  repeat starts the count again from the new time; editing anything else
+  doesn't. Snoozing moves only that one time. Deleting deletes every time.
+- **On the phone**, a repeating reminder's next times are scheduled ahead
+  (14 for daily, 8 weekly, 6 monthly, 3 yearly; ids `<id>`, `<id>~1`, …),
+  so it keeps ringing without Memo being opened; every app open schedules
+  them again from the latest next time. The Reminders tab shows its later
+  times on their days (up to 30 days ahead) with a 🔁 *Every month* tag;
+  they're shown, not stored, so snoozing is offered only on the real next
+  time.
+- **Release order:** the server (with migration `d4e9a7b2c6f1`) must be
+  deployed before an app build with Repeat goes out. An older server ignores
+  `repeat`, so the reminder would be saved as a one-off.
 - The Reminders tab shows one day at a time: pick it on the day strip (the
   selected day always scrolls into view) or from the calendar. Tabs:
   **Upcoming** (default), **Done**, **Failed**, **All**.
-- A reminder **moves to Done by itself** once its time has passed. It can be
+- A one-off reminder **moves to Done by itself** once its time has passed. It can be
   snoozed (1 hour, tomorrow), edited or deleted.
 - **Three ways to be reminded:**
 
@@ -200,8 +238,8 @@ for achievements and finished plans appear (see [4.2](#42-badges-and-the-home-re
   button that stops by itself after 10, 30 or 60 seconds. The sound
   (Classic, Chime, Digital, Gentle) and length are set per phone in
   Settings, which also has *Test alarm*.
-- Task notifications read ✅ **Walk 20 minutes** · Time for this task in
-  "Fitness". The 8 PM streak warning reads 🔥 **2 tasks left today**.
+- Habit notifications read ✅ **Walk 20 minutes** · Time for this habit
+  (goal: "Fitness"). The 8 PM streak warning reads 🔥 **2 habits left today**.
 - **A WhatsApp number must reply YES first** (so nobody can use Memo to
   message someone else's number to tease them). Under the number in the
   reminder editor, *Ask on WhatsApp* sends that number **one** short
@@ -453,7 +491,7 @@ access to anyone's Vault.
 | Rate limits | Login, password reset, user search, Vault unlock and PIN reset |
 | Email | `app/integrations/email.py`: Resend or SMTP (password-reset codes, Vault PIN reset notice) |
 | WhatsApp | `app/integrations/` MSG91 with an approved template (see [7.3](#73-whatsapp-template)) |
-| Worker | `app/workers/reminder_worker.py` runs inside the API process: sends due WhatsApp reminders, moves passed reminders to Done, finalises ended days for streaks and awards achievements and plan bonuses, and runs the daily cleanup at 02:00 IST |
+| Worker | `app/workers/reminder_worker.py` runs inside the API process: sends due WhatsApp reminders, moves passed reminders to Done (repeating ones to their next time), finalises ended days for streaks and awards achievements and plan bonuses, and runs the daily cleanup at 02:00 IST |
 
 **Backend modules**
 
@@ -643,6 +681,11 @@ Main tables (PostgreSQL):
 | `c9e1a4d7f3b6` | `whatsapp_inbound_log`: every webhook call, numbers masked (kept 7 days) |
 | `d4a7e2b9c1f5` | `whatsapp_auto_replies`: when Memo last answered a number's non-YES/STOP message |
 | `e8b3f1c6a2d7` | Payments, WhatsApp plans and usage ledger, wallet points and payout record (additive only) |
+
+Later migrations are listed in the files under `Backend/alembic/versions/`;
+the newest, `d4e9a7b2c6f1`, adds repeating reminders (`reminders.repeat`,
+default `NONE`, and `reminders.repeat_start`; additive, existing reminders
+don't change).
 
 Apply them with `alembic upgrade head` (Render does this on every deploy;
 see [10.1](#101-backend-on-render)).
@@ -923,7 +966,7 @@ and open `web/story/index.html?scene=3&at=6` (scene number, seconds).
 | Backend | `alembic check` | Confirms the models and migrations match |
 | App | `npx tsc --noEmit` | Type check |
 | App | `npm run lint` | ESLint |
-| App | `npm test` | Jest (app render, badge rules, WhatsApp plan and wallet screens) |
+| App | `npm test` | Jest (app render, badge rules, Home's Today list, repeating reminder times, WhatsApp plan and wallet screens) |
 | App | `cd android && ./gradlew assembleDebug` | Android build |
 
 A quick disposable database with Docker:
@@ -1141,8 +1184,8 @@ Still to do (outside the code):
 
 | In the app | In the code and API |
 |---|---|
-| Plan | Track (`tracks`); older UI code also says "category" |
-| Task | Action (`actions`) |
+| Goal (called "plan" before 2.2) | Track (`tracks`); older UI code also says "category" or "plan" |
+| Daily habit (called "task" before 2.2) | Action (`actions`) |
 | Melo (the guide) | `satya` (module, settings keys and asset folder names) |
 | Streak points | `current_streak`; the highest is `best_streak` |
 | Badge | Tier (`Tiers.tsx`) |

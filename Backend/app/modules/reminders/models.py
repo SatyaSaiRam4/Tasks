@@ -53,6 +53,12 @@ class Reminder(Base):
     track_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("tracks.id", ondelete="SET NULL"), nullable=True, index=True
     )
+    # NONE, DAILY, WEEKLY, MONTHLY or YEARLY. A repeating reminder is never
+    # "done": once its time passes, remind_at moves to the next one (repeat.py).
+    repeat: Mapped[str] = mapped_column(String(8), default="NONE", server_default="NONE", nullable=False)
+    # The first time of a repeating reminder; every later time is counted from it
+    # (so the 31st stays the 31st in months that have one). Null when not repeating.
+    repeat_start: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     # Set when the user marks the reminder done; null means not completed.
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, nullable=False)

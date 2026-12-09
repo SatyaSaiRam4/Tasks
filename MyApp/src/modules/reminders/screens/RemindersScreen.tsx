@@ -17,7 +17,7 @@ import { Button } from '../../../components/Button';
 import { Icon } from '../../../components/Icon';
 import { getErrorMessage } from '../../../utils/apiError';
 import { formatClock, formatFullDate, fromDateKey, relativeDayLabel, toDateKey, diffDays } from '../../../utils/date';
-import { cancelReminderNotification, scheduleReminderNotification } from '../../../notifications';
+import { cancelReminderNotification, scheduleReminder } from '../../../notifications';
 import {
   useDeleteReminderMutation,
   useListRemindersQuery,
@@ -27,11 +27,17 @@ import {
 import { useListTracksQuery } from '../../routines/routinesApi';
 import { categoryColor } from '../../routines/components';
 import type { RootStackParamList } from '../../../navigation/RootNavigator';
+import { repeatLabel, upcomingTimes } from '../repeat';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 type Tab = 'all' | 'upcoming' | 'done' | 'failed';
+/** A reminder on the list; `later` marks a later time of a repeating one (shown, not stored). */
+type Item = Reminder & { later?: boolean };
 
-const dayOf = (r: Reminder) => toDateKey(new Date(r.remind_at));
+/** How far ahead later times of repeating reminders are shown (the day strip's range). */
+const DAYS_AHEAD = 30;
+
+const dayOf = (r: Item) => toDateKey(new Date(r.remind_at));
 const isPast = (r: Reminder) => new Date(r.remind_at).getTime() <= Date.now();
 /** A reminder is done once its time has come (the server marks it a moment later). */
 const isDone = (r: Reminder) => Boolean(r.completed_at) || isPast(r);
@@ -65,8 +71,24 @@ function dayHeading(key: string, todayKey: string) {
 export function RemindersScreen() {
   const navigation = useNavigation<Nav>();
   const { gutter } = useLayout();
-  const { data, isLoading, isError, error, refetch, isFetching } = useListRemindersQuery();
+  const { data: stored, isLoading, isError, error, refetch, isFetching } = useListRemindersQuery();
   const todayKey = toDateKey(new Date());
+  // A repeating reminder is stored once, on its next time; its later times
+  // within the day strip's range are shown on their days too.
+  const data = useMemo<Item[] | undefined>(() => {
+    if (!stored) return stored;
+    const until = fromDateKey(todayKey);
+    until.setDate(until.getDate() + DAYS_AHEAD + 1);
+    const out: Item[] = [];
+    for (const r of stored) {
+      out.push(r);
+      if (r.repeat === 'NONE' || r.status !== 'ACTIVE') continue;
+      for (const at of upcomingTimes(r, 400, until).slice(1)) {
+        out.push({ ...r, remind_at: at.toISOString(), completed_at: null, whatsapp_status: r.whatsapp_number ? 'PENDING' : 'NOT_REQUESTED', later: true });
+      }
+    }
+    return out;
+  }, [stored, todayKey]);
   const [tab, setTab] = useState<Tab>('upcoming');
   const [day, setDay] = useState(todayKey);
 
@@ -83,8 +105,8 @@ export function RemindersScreen() {
     }
     return out;
   }, [data]);
-  const [menuFor, setMenuFor] = useState<Reminder | null>(null);
-  const [confirmDelete, setConfirmDelete] = useState<Reminder | null>(null);
+  const [menuFor, setMenuFor] = useState<Item | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState<Item | null>(null);
   const [snooze] = useSnoozeReminderMutation();
   const [remove, { isLoading: deleting }] = useDeleteReminderMutation();
 
@@ -106,7 +128,7 @@ export function RemindersScreen() {
     setMenuFor(null);
     try {
       const updated = await snooze({ id: r.id, minutes }).unwrap();
-      await scheduleReminderNotification(r.id, r.title, r.note, new Date(updated.remind_at), r.alarm_enabled);
+      await scheduleReminder(updated);
       Toast.success(`Moved to ${formatClock(updated.remind_at)}.`, 1.4);
     } catch (err) {
       Toast.fail(getErrorMessage(err), 2);
@@ -183,7 +205,7 @@ export function RemindersScreen() {
               </View>
             ) : null}
             {items.map((r, i) => (
-              <FadeIn key={r.id} index={i}>
+              <FadeIn key={`${r.id}@${r.remind_at}`} index={i}>
                 <ReminderRow
                   reminder={r}
                   category={r.track_id ? trackNames.get(r.track_id) : undefined}
@@ -205,8 +227,12 @@ export function RemindersScreen() {
               setMenuFor(null);
               navigation.navigate('ReminderEditor', { reminderId: id });
             }} />
-            <Button label="Remind me in 1 hour" icon="snooze" variant="secondary" onPress={() => doSnooze(menuFor, 60)} style={styles.mtSm} />
-            <Button label="Remind me tomorrow" icon="snooze" variant="secondary" onPress={() => doSnooze(menuFor, 24 * 60)} style={styles.mtSm} />
+            {menuFor.later ? null : (
+              <>
+                <Button label="Remind me in 1 hour" icon="snooze" variant="secondary" onPress={() => doSnooze(menuFor, 60)} style={styles.mtSm} />
+                <Button label="Remind me tomorrow" icon="snooze" variant="secondary" onPress={() => doSnooze(menuFor, 24 * 60)} style={styles.mtSm} />
+              </>
+            )}
           </>
         ) : null}
         <Button
@@ -226,6 +252,7 @@ export function RemindersScreen() {
         icon="trash"
         destructive
         title="Delete this reminder?"
+        message={confirmDelete && confirmDelete.repeat !== 'NONE' ? 'It repeats: every time of it will be deleted.' : undefined}
         confirmLabel="Delete"
         cancelLabel="Keep it"
         loading={deleting}
@@ -249,7 +276,7 @@ function ReminderRow({
   onPress,
   onMore,
 }: {
-  reminder: Reminder;
+  reminder: Item;
   category?: string;
   last: boolean;
   onPress: () => void;
@@ -257,6 +284,7 @@ function ReminderRow({
 }) {
   const done = isDone(r);
   const failed = isFailed(r);
+  const repeats = repeatLabel(r.repeat);
   const [clock, meridiem] = formatClock(r.remind_at).split(' ');
   return (
     <View style={styles.line}>
@@ -284,9 +312,10 @@ function ReminderRow({
               {r.note}
             </Text>
           ) : null}
-          {category || r.whatsapp_number || r.alarm_enabled || r.priority === 'HIGH' || done ? (
+          {category || r.whatsapp_number || r.alarm_enabled || r.priority === 'HIGH' || done || repeats ? (
             <View style={styles.tags}>
               {done && !failed ? <Tag label="Done ✓" color={colors.success} /> : null}
+              {repeats ? <Tag label={`🔁 ${repeats}`} color={colors.gold} /> : null}
               {r.alarm_enabled ? <Tag label="Alarm" color={colors.danger} /> : null}
               {r.priority === 'HIGH' ? <Tag label="Priority" color={colors.streak} /> : null}
               {category ? <Tag label={category} color={categoryColor(category)} dot /> : null}

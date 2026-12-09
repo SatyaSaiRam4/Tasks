@@ -10,13 +10,14 @@ import { ScreenHeader } from '../../../components/ScreenHeader';
 import { TextField } from '../../../components/TextField';
 import { TimeField } from '../../../components/PickerFields';
 import { DateStrip } from '../../../components/DateStrip';
-import { IconButton, Toggle } from '../../../components/Controls';
+import { Chip, ChipRow, IconButton, Toggle } from '../../../components/Controls';
 import { ListGroup, ListRow } from '../../../components/ListRow';
 import { Button } from '../../../components/Button';
 import { ConfirmSheet } from '../../../components/Sheet';
 import { Skeleton } from '../../../components/Feedback';
 import { errorCode, getErrorMessage } from '../../../utils/apiError';
-import { formatFullDate, fromDateKey, toDateKey } from '../../../utils/date';
+import { formatClock, formatFullDate, fromDateKey, MONTH_LONG, toDateKey, WEEKDAY_LONG } from '../../../utils/date';
+import { REPEAT_OPTIONS, type Repeat } from '../repeat';
 import {
   canShowFullScreenAlarms,
   cancelReminderNotification,
@@ -25,8 +26,30 @@ import {
   openExactAlarmSettings,
   openFullScreenAlarmSettings,
   openNotificationSettings,
-  scheduleReminderNotification,
+  scheduleReminder,
 } from '../../../notifications';
+
+/** One plain line saying when a repeating reminder rings, e.g. "Rings on the 5th of every month at 9:00 AM". */
+function repeatHint(repeat: Repeat, day: string, time: string | null): string {
+  const d = fromDateKey(day);
+  const [hh, mm] = (time || '09:00').split(':').map(Number);
+  d.setHours(hh, mm, 0, 0);
+  const at = time ? ` at ${formatClock(d)}` : '';
+  const n = d.getDate();
+  const nth = `${n}${n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th'}`;
+  switch (repeat) {
+    case 'DAILY':
+      return `Rings every day${at}.`;
+    case 'WEEKLY':
+      return `Rings every ${WEEKDAY_LONG[d.getDay()]}${at}.`;
+    case 'MONTHLY':
+      return `Rings on the ${nth} of every month${at}${n > 28 ? ' (the last day in shorter months)' : ''}.`;
+    case 'YEARLY':
+      return `Rings every year on ${n} ${MONTH_LONG[d.getMonth()]}${at}.`;
+    default:
+      return '';
+  }
+}
 
 /** What to ask after saving, if anything: at most one prompt, most important first. */
 type Prompt = 'notifications' | 'exact' | 'fullscreen';
@@ -97,6 +120,7 @@ export function ReminderEditorScreen() {
   const [hadWhatsapp, setHadWhatsapp] = useState(false);
   const [waStatus, setWaStatus] = useState<ContactStatus>('NONE');
   const [alarm, setAlarm] = useState(false);
+  const [repeat, setRepeat] = useState<Repeat>('NONE');
   const [number, setNumber] = useState('');
   const [alarmPrompt, setAlarmPrompt] = useState<Prompt | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -116,6 +140,7 @@ export function ReminderEditorScreen() {
     setWhatsapp(Boolean(r.whatsapp_number));
     setHadWhatsapp(Boolean(r.whatsapp_number));
     setAlarm(r.alarm_enabled);
+    setRepeat(r.repeat ?? 'NONE');
     setNumber(r.whatsapp_number ?? '');
   }, [existing.data]);
 
@@ -142,13 +167,13 @@ export function ReminderEditorScreen() {
       );
     }
 
-    const payload = { title: title.trim(), note: note.trim() || null, remind_at: at.toISOString(), whatsapp_number: whatsapp ? phone : undefined, alarm_enabled: alarm };
+    const payload = { title: title.trim(), note: note.trim() || null, remind_at: at.toISOString(), whatsapp_number: whatsapp ? phone : undefined, alarm_enabled: alarm, repeat };
     try {
       const saved = editing
         ? await update({ id: reminderId!, ...payload, clear_whatsapp_number: !whatsapp }).unwrap()
         : await create(payload).unwrap();
       if (new Date(saved.remind_at).getTime() > Date.now()) {
-        await scheduleReminderNotification(saved.id, saved.title, saved.note, new Date(saved.remind_at), saved.alarm_enabled);
+        await scheduleReminder(saved);
       }
       Toast.success(editing ? 'Saved.' : 'Reminder set.', 1.2);
       const ask: Prompt | null = !(await hasNotificationPermission())
@@ -219,6 +244,16 @@ export function ReminderEditorScreen() {
       <View style={padStyle}>
         <View style={styles.mtLg}>
           <TimeField label="Time" value={time} onChange={setTime} placeholder="Pick a time" />
+        </View>
+
+        <View style={styles.repeat}>
+          <Text style={[styles.label, styles.section]}>Repeat</Text>
+          <ChipRow>
+            {REPEAT_OPTIONS.map(o => (
+              <Chip key={o.value} label={o.value === 'NONE' ? 'Only once' : o.label} selected={repeat === o.value} onPress={() => setRepeat(o.value)} />
+            ))}
+          </ChipRow>
+          {repeat !== 'NONE' ? <Text style={styles.repeatHint}>{repeatHint(repeat, day, time)}</Text> : null}
         </View>
 
         <Text style={[styles.label, styles.section]}>Delivery</Text>
@@ -325,6 +360,14 @@ const styles = StyleSheet.create({
   allowance: {
     ...t.caption,
     marginTop: spacing.sm,
+  },
+  repeat: {
+    marginTop: spacing.lg,
+    marginBottom: spacing.lg,
+  },
+  repeatHint: {
+    ...t.caption,
+    marginTop: spacing.xs,
   },
   error: {
     ...t.caption,

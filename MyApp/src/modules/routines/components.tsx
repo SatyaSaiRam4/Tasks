@@ -10,7 +10,7 @@ import { fromDateKey, MONTH_SHORT, WEEKDAY_SHORT } from '../../utils/date';
 import { routinesApi, type GridCell, type Track, type TrackGrid } from './routinesApi';
 import { useCompletion } from './CompletionProvider';
 
-/** "Day 3 of 30", "Starts soon" or "Finished": where a plan is in its period. */
+/** "Day 3 of 30", "Starts soon" or "Finished": where a goal is in its period. */
 export function stageLabel(track: Track): string {
   if (track.status === 'UPCOMING') return 'Starts soon';
   if (track.status === 'ENDED' || track.status === 'ARCHIVED') return 'Finished';
@@ -18,7 +18,7 @@ export function stageLabel(track: Track): string {
   return 'Active';
 }
 
-/** A stable jewel color for a plan: its own color, or one picked from its name. */
+/** A stable jewel color for a goal: its own color, or one picked from its name. */
 export function categoryColor(seed: string, explicit?: string | null): string {
   if (explicit && /^#[0-9a-f]{6}$/i.test(explicit)) return explicit;
   let h = 0;
@@ -26,7 +26,7 @@ export function categoryColor(seed: string, explicit?: string | null): string {
   return TRACK_COLORS[h % TRACK_COLORS.length];
 }
 
-/** A plan's initial in a jewel-toned double ring. */
+/** A goal's initial in a jewel-toned double ring. */
 export function Monogram({ name, color, size = 46, done = false }: { name: string; color: string; size?: number; done?: boolean }) {
   const ring = done ? colors.success : color;
   return (
@@ -48,22 +48,22 @@ export function Monogram({ name, color, size = 46, done = false }: { name: strin
   );
 }
 
-/** One line about a plan today: progress, or why nothing is due. */
+/** One line about a goal today: progress, or why nothing is due. */
 function todayLine(track: Track): string {
   if (track.status === 'UPCOMING') return 'Starts soon';
-  if (track.status === 'ENDED' || track.status === 'ARCHIVED') return 'Plan finished';
-  if (track.today_required === 0) return track.action_count ? 'Nothing due today' : 'Add your first daily task';
+  if (track.status === 'ENDED' || track.status === 'ARCHIVED') return 'Goal finished';
+  if (track.today_required === 0) return track.action_count ? 'Nothing due today' : 'Add your first daily habit';
   if (track.today_completed >= track.today_required) return 'All done for today';
-  return `${Math.min(track.today_completed, track.today_required)} of ${track.today_required} tasks done today`;
+  return `${Math.min(track.today_completed, track.today_required)} of ${track.today_required} habits done today`;
 }
 
-/** One plan as a card: its initial, name, where it is in its period, and today's progress. */
+/** One goal as a card: its initial, name, where it is in its period, and today's progress. */
 export function CategoryCard({ track, onPress, style }: { track: Track; onPress: () => void; style?: StyleProp<ViewStyle> }) {
   const allDone = track.today_required > 0 && track.today_completed >= track.today_required;
   const progress = track.today_required > 0 ? track.today_completed / track.today_required : 0;
   const color = categoryColor(track.name, track.color);
   const active = track.status === 'ACTIVE';
-  // Start loading the plan while the finger is still down, so it opens ready.
+  // Start loading the goal while the finger is still down, so it opens ready.
   const prefetchTrack = routinesApi.usePrefetch('getTrack');
   const prefetchGrid = routinesApi.usePrefetch('trackGrid');
   return (
@@ -103,12 +103,12 @@ export function CategoryCard({ track, onPress, style }: { track: Track; onPress:
 }
 
 const STEPS: { icon: IconName; title: string; text: string }[] = [
-  { icon: 'flag', title: 'Create a plan', text: 'A goal with dates, like “30 days of fitness”.' },
-  { icon: 'list', title: 'Add daily tasks', text: 'Small things to do every day, like “Walk 20 minutes”.' },
-  { icon: 'check-circle', title: 'Tick them off', text: 'Finish all of today’s tasks to grow your streak.' },
+  { icon: 'flag', title: 'Set a goal', text: 'Something you want by a date, like “Get fit in 30 days”.' },
+  { icon: 'list', title: 'Add daily habits', text: 'Small things you’ll do every day for it, like “Walk 20 minutes”.' },
+  { icon: 'check-circle', title: 'Tick them every day', text: 'On Home or here. Do all of a goal’s habits today = +1 streak.' },
 ];
 
-/** Three numbered steps that explain plans to someone new. */
+/** Three numbered steps that explain goals to someone new. */
 export function HowItWorks({ style }: { style?: StyleProp<ViewStyle> }) {
   return (
     <Card style={style} contentStyle={styles.how}>
@@ -149,14 +149,14 @@ export function TableLegend() {
   );
 }
 
-// ---- The plan's history table ---------------------------------------------------------
+// ---- The goal's history table ---------------------------------------------------------
 
 const NAME_W = 124;
 const COL_W = 52;
 const ROW_H = 52;
 
 /**
- * Tasks down the side, days across the top, a box in every cell. Only
+ * Habits down the side, days across the top, a box in every cell. Only
  * today's boxes can be ticked; past days show what happened, future days are
  * empty. Opens scrolled so today is in view.
  */
@@ -178,7 +178,7 @@ export function CategoryTable({
 
   return (
     <View style={styles.table}>
-      {/* Fixed first column: task names */}
+      {/* Fixed first column: habit names */}
       <View style={styles.nameCol}>
         <View style={[styles.headerCell, styles.nameCell, styles.bottomLine]}>
           <Text style={t.micro}>{MONTH_SHORT[fromDateKey(grid.days[Math.max(todayIndex, 0)] ?? grid.today).getMonth()]}</Text>

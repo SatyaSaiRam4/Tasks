@@ -1,5 +1,6 @@
 import { baseApi } from '../../api/baseApi';
 import { cleanParams } from '../../utils/queryParams';
+import { streaksApi } from '../streaks/streaksApi';
 
 export type Priority = 'LOW' | 'NORMAL' | 'HIGH';
 export type RepeatType = 'ONCE' | 'DAILY' | 'WEEKLY' | 'CUSTOM';
@@ -226,8 +227,8 @@ export const routinesApi = baseApi.injectEndpoints({
 });
 
 /**
- * Once the server confirms a tick (or untick), shows it in every cached plan
- * table straight away, so the box goes from spinner to tick without waiting
+ * Once the server confirms a tick (or untick), shows it in every cached goal
+ * table and on Home's Today list straight away, so the box goes from spinner to tick without waiting
  * for the table to reload.
  */
 async function markToday(
@@ -250,6 +251,21 @@ async function markToday(
       }),
     );
   }
+  // Home's Today list too.
+  api.dispatch(
+    streaksApi.util.updateQueryData('getDashboard', undefined, dash => {
+      for (const group of dash.agenda.groups) {
+        const item = group.items.find(i => i.action.id === actionId);
+        if (!item || item.is_completed === (cell === 'DONE')) continue;
+        item.is_completed = cell === 'DONE';
+        const step = item.is_completed ? 1 : -1;
+        if (item.action.is_required) {
+          group.completed += step;
+          dash.agenda.completed += step;
+        }
+      }
+    }),
+  );
 }
 
 export const {

@@ -39,12 +39,12 @@ step outside the code (Play Console, Render, MSG91, Supabase).
 ```
 Memo
 ```
-(Reminders, plans and streaks are named in the short and full descriptions instead.)
+(Reminders, goals and streaks are named in the short and full descriptions instead.)
 
 **Short description** (max 80)
 
 ```
-Reminders that ring like alarms, daily plans, streaks and a private PIN vault.
+Reminders that ring like alarms, goals, streaks and a private PIN vault.
 ```
 
 **Full description** (max 4000)
@@ -54,17 +54,18 @@ Memo helps you remember what matters, and keep going.
 
 ⏰ REMINDERS THAT REALLY RING
 • Set a reminder for any time, today or months ahead
+• Make it repeat every day, week, month or year: birthdays, bills, subscriptions, servicing
 • Turn on "Ring like an alarm" for the important ones: it rings loudly, full screen where your phone allows it, for as long as you choose
 • Add a note so you always know what it was for
 • Also send it on WhatsApp, to your own number or a family member's (they reply YES once to allow it, STOP to stop)
 
-🎯 PLANS WITH SMALL DAILY TASKS
-• Turn a big goal into a plan, like "30 days of fitness"
-• Add small daily tasks, like "Walk 20 minutes"
+🎯 GOALS WITH SMALL DAILY HABITS
+• Set a goal with a date, like "Get fit in 30 days"
+• Add small daily habits, like "Walk 20 minutes", and tick them right on Home
 • Tick them off each day and see your progress
 
 🔥 STREAKS AND BADGES
-• Finish a plan's tasks for the day and your streak grows
+• Do a goal's habits for the day and your streak grows
 • Earn badges from Bronze to Master as your best streak climbs
 • See your history and how consistent you have been
 
@@ -89,10 +90,10 @@ We don't sell your data. You can delete your account and everything in it at any
 **Feature graphic:** 1024 × 500 PNG or JPG: `play-store/04-graphics/feature-graphic/feature-1024x500.png`. The 512 icon: `play-store/04-graphics/app-icon/icon-512x512.png`.
 
 **Phone screenshots:** 2 to 8, PNG or JPG, 9:16 (for example 1080 × 1920). Suggested order:
-1. Home (streak, plans, Melo)
+1. Home (streak, today's habits, Melo)
 2. A reminder ringing like an alarm
 3. Reminder editor with "Ring like an alarm" and "Also send on WhatsApp"
-4. A plan with its daily tasks
+4. A goal with its daily habits
 5. Streak history and badges
 6. Vault (locked with PIN)
 
@@ -131,7 +132,7 @@ the repository), and type its details only into Play Console:
 1. In the release app, sign up with a mailbox you control and only use for
    this (for example a new Gmail), confirm the 6-digit code, set a strong
    password.
-2. Add one plan with a daily task, one reminder (with "Ring like an alarm"),
+2. Add one goal with a daily habit, one reminder (with "Ring like an alarm"),
    and open the Vault once to set its 4-digit PIN; add one note.
 3. Keep this account's public profile off.
 4. In Play Console → App access → Add instructions:
@@ -161,10 +162,10 @@ Expected rating: Everyone / PEGI 3 / IARC 3+ (with "Users Interact").
 - Target age groups: tick **18 and over** only.
 - **Could the app unintentionally appeal to children? No.**
 - Why "No" is honest, and what to watch:
-  - Memo is a productivity tool: reminders, alarms, plans and a PIN Vault. It has no games, children's content or child characters.
+  - Memo is a productivity tool: reminders, alarms, goals and a PIN Vault. It has no games, children's content or child characters.
   - Melo is a stylised letter "M" brand mascot. The welcome story shows a family, with adult main characters (Mom, Satya, Riya).
   - The story includes a child (Aarav) and has a cartoon 3D look, which is the part a reviewer could question.
-  - Keep the store screenshots on the app's adult use (reminders, plans, Vault). Don't lead with the story or Melo-only shots, and don't use child-directed words ("kids", "fun for all ages").
+  - Keep the store screenshots on the app's adult use (reminders, goals, Vault). Don't lead with the story or Melo-only shots, and don't use child-directed words ("kids", "fun for all ages").
   - If Google disagrees, it asks you to justify or to change the audience. You'd answer with the points above, or remove the story's child scene from the listing.
 - **Age check:** no birth date is asked for or stored (data minimisation). The notice above is the confirmation. Google doesn't require an age screen for an 18+ app outside the Families programme. [OWNER] If you ever want a stronger check, a one-time "I'm 18 or older" tick before sign-up would be the next step (not built).
 
@@ -185,7 +186,7 @@ Section 1 – Data collection and security:
 |---|---|
 | Does your app collect or share any of the required user data types? | **Yes** |
 | Is all of the user data collected by your app encrypted in transit? | **Yes** (HTTPS only; cleartext is off in the release build) |
-| Which account creation methods does your app support? | **Username and password**, **OAuth (Sign in with Google)** |
+| Which account creation methods does your app support? | **Username, password, and other authentication** (sign-up is confirmed with a 6-digit code sent by email) and **OAuth** (Sign in with Google) |
 | Do you provide a way for users to request that their data is deleted? | **Yes** (in the app: Settings → Delete account; on the web: the account deletion URL) |
 
 Section 2 – Data types:
@@ -199,7 +200,7 @@ Section 2 – Data types:
 | Location → **Approximate location** | Yes | **Yes** (Open-Meteo) | Optional | App functionality (weather on Home) | No |
 | Photos and videos → **Photos** | Yes | No | Optional | App functionality (profile photo, Vault photos) | No |
 | Audio → **Voice or sound recordings** | Yes | No | Optional | App functionality (Vault voice notes) | No |
-| App activity → **Other user-generated content** | Yes | No | Required | App functionality (plans, tasks, reminders and their notes, Vault notes, reports about profiles) | No |
+| App activity → **Other user-generated content** | Yes | No | Required | App functionality (goals, daily habits, reminders and their notes, Vault notes, reports about profiles) | No |
 | App activity → **Other actions** | Yes | No | Optional | App functionality (blocks, streak and badge progress) | No |
 | Messages → **Other in-app messages** | Yes | No | Optional | App functionality (a reminder's text sent on WhatsApp to the number that agreed) | No |
 
@@ -260,21 +261,20 @@ Choose **Alarm** (core functionality: the user sets alarm-style reminders for a 
 3. **Testing → Internal testing** first (yourself), then **Closed testing**.
 4. **Production** when allowed (see the note below).
 
-**Release name:** `2.1 (1)`
+**Release name:** `2.2 (2)` (first release was `2.1 (1)`)
 
 **Release notes** (max 500):
 
 ```
 <en-GB>
-Welcome to Memo!
-• Reminders that can ring like an alarm
-• Reminders on WhatsApp, to a number that agreed
-• Plans with small daily tasks
-• Streaks and badges to keep you going
-• A private Vault locked with your PIN
-• Report or block any public profile
+What's new:
+• Repeating reminders: every day, week, month or year (birthdays, bills, subscriptions)
+• "Plans" are now Goals, and "tasks" are Daily habits
+• Tick today's habits right on Home, under Today
+• A goal shows today's list first; its history is below
 </en-GB>
 ```
+First release (2.1) notes, for reference: Welcome to Memo! • Reminders that can ring like an alarm • Reminders on WhatsApp, to a number that agreed • Goals with small daily habits • Streaks and badges to keep you going • A private Vault locked with your PIN • Report or block any public profile
 (Check §6 steps 4 and 5 before submitting: WhatsApp sending on, webhooks on, YES/STOP tested.)
 
 ---

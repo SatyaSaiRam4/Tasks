@@ -36,7 +36,7 @@ const ROWS: Row[] = [
   { icon: 'calendar', label: 'Remembers a date months ahead', alarm: 'some', todo: 'yes', memo: 'yes' },
   { icon: 'edit', label: 'Tells you what it’s for, with a note', alarm: 'some', todo: 'yes', memo: 'yes' },
   { icon: 'clock', label: 'Rings loudly like an alarm', alarm: 'yes', todo: 'some', memo: 'yes' },
-  { icon: 'target', label: 'Goals with small daily tasks', alarm: 'no', todo: 'yes', memo: 'yes' },
+  { icon: 'target', label: 'Goals with small daily habits', alarm: 'no', todo: 'yes', memo: 'yes' },
   { icon: 'flame', label: 'Streaks that keep you going', alarm: 'no', todo: 'some', memo: 'yes' },
   ...(REWARDS_ENABLED ? [{ icon: 'wallet', label: 'Real money for your streaks', alarm: 'no', todo: 'no', memo: 'yes' } as Row] : []),
   ...(WHATSAPP_REMINDERS_ENABLED ? [{ icon: 'message', label: 'Reminder on WhatsApp, to a number that agreed', alarm: 'no', todo: 'no', memo: 'yes' } as Row] : []),
@@ -106,7 +106,7 @@ function Diagram() {
         <BrandMark size={34} />
         <View style={styles.flex}>
           <Text style={styles.memoTitle}>Memo</Text>
-          <Text style={styles.memoText}>Reminds you on time · plans with daily tasks · {REWARDS_ENABLED ? 'streaks that earn rewards' : 'streaks and badges'}</Text>
+          <Text style={styles.memoText}>Reminds you on time · goals with daily habits · {REWARDS_ENABLED ? 'streaks that earn rewards' : 'streaks and badges'}</Text>
         </View>
       </View>
     </Card>

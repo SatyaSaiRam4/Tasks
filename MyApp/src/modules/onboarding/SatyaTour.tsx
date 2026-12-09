@@ -23,26 +23,26 @@ const STEPS: Step[] = [
   { tab: 'HomeTab', title: name => `Hi ${name}, I’m Melo!`, text: 'I’ll show you how Memo works. It is easy, I promise.', gesture: 'wave' },
   {
     tab: 'RoutinesTab',
-    title: () => '1. Make a plan',
-    text: 'A plan is a goal with an end date. For example: “Get fit in 30 days”. You can have up to 10 plans.',
+    title: () => '1. Set a goal',
+    text: 'A goal is something you want by a date. For example: “Get fit in 30 days”. You can have up to 10 goals.',
     gesture: 'lookLeft',
   },
   {
     tab: 'RoutinesTab',
-    title: () => '2. Add tasks to the plan',
-    text: 'Tasks are the small things you do every day for that goal, like “Walk 20 minutes”. Up to 15 in a plan.',
+    title: () => '2. Add daily habits',
+    text: 'Habits are the small things you do every day for that goal, like “Walk 20 minutes”. Up to 15 per goal.',
     gesture: 'think',
   },
   {
-    tab: 'RoutinesTab',
+    tab: 'HomeTab',
     title: () => '3. Tick when you finish',
-    text: 'Open a plan and tap the circle next to a task when you have done it today.',
+    text: 'On Home, under Today, tap the circle next to a habit when you have done it.',
     gesture: 'nod',
   },
   {
     tab: 'HomeTab',
     title: () => '4. Earn streak points',
-    text: 'Finish every task of a plan today = +1 streak. Finish 3 plans = +3. A plan you miss = −1.',
+    text: 'Do all of a goal’s habits today = +1 streak. 3 goals done = +3. A goal you miss = −1.',
     gesture: 'hop',
   },
   ...(REWARDS_ENABLED
@@ -67,7 +67,7 @@ const STEPS: Step[] = [
     text: 'Keep private notes, voice notes and photos here. They are locked with your own PIN, and only you can open them.',
     gesture: 'lookRight',
   },
-  { tab: 'HomeTab', title: () => 'You are ready!', text: 'Make your first plan now. You can watch this tour again in Settings.', gesture: 'cheer' },
+  { tab: 'HomeTab', title: () => 'You are ready!', text: 'Set your first goal now. You can watch this tour again in Settings.', gesture: 'cheer' },
 ];
 
 /** Reveals text a few letters at a time, like Melo is saying it. Tap to finish. */

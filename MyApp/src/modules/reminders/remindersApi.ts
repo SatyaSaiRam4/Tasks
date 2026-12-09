@@ -1,5 +1,6 @@
 import { baseApi } from '../../api/baseApi';
 import { cleanParams } from '../../utils/queryParams';
+import type { Repeat } from './repeat';
 
 export type ReminderStatus = 'ACTIVE' | 'CANCELLED';
 export type WhatsAppStatus = 'NOT_REQUESTED' | 'PENDING' | 'SENT' | 'FAILED';
@@ -16,6 +17,10 @@ export interface Reminder {
   alarm_enabled: boolean;
   priority: ReminderPriority;
   track_id: string | null;
+  /** NONE, or how often it repeats; `remind_at` is always the next time. */
+  repeat: Repeat;
+  /** The first time of a repeating reminder (later times are counted from it). */
+  repeat_start: string | null;
   completed_at: string | null;
   created_at: string;
   updated_at: string;
@@ -31,6 +36,7 @@ export interface ReminderInput {
   alarm_enabled?: boolean;
   priority?: ReminderPriority;
   track_id?: string | null;
+  repeat?: Repeat;
 }
 
 export interface ReminderUpdate extends Partial<ReminderInput> {

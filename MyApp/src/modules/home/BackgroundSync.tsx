@@ -4,7 +4,7 @@ import { useAppSelector } from '../../app/hooks';
 import { addDays, fromDateKey, toDateKey } from '../../utils/date';
 import {
   loadAlarmPreferences,
-  scheduleReminderNotification,
+  scheduleReminder,
   syncActionNotifications,
   syncStreakWarning,
   type PlannedAction,
@@ -100,8 +100,10 @@ export function BackgroundSync() {
     loadAlarmPreferences().then(() => {
       for (const r of reminders.data!) {
         const at = new Date(r.remind_at);
+        // A repeating one whose time just passed is moved on by the server in
+        // a moment; its later times are already scheduled from before.
         if (r.status === 'ACTIVE' && !r.completed_at && at.getTime() > now) {
-          scheduleReminderNotification(r.id, r.title, r.note, at, r.alarm_enabled).catch(() => undefined);
+          scheduleReminder(r).catch(() => undefined);
         }
       }
     });

@@ -41,8 +41,8 @@ export function AdminDashboardScreen() {
 
           <SectionHeader title="Consistency" />
           <View style={styles.grid}>
-            <Tile icon="target" label="Plans" value={data.total_tracks} color={colors.info} />
-            <Tile icon="list" label="Tasks" value={data.total_actions} color={colors.primary} />
+            <Tile icon="target" label="Goals" value={data.total_tracks} color={colors.info} />
+            <Tile icon="list" label="Habits" value={data.total_actions} color={colors.primary} />
             <Tile icon="zap" label="Completions (24h)" value={data.completions_today} color={colors.success} />
             <Tile icon="check" label="All completions" value={data.total_completions} color={colors.success} />
             <Tile icon="flame" label="Avg. streak" value={Math.round(data.avg_current_streak)} color={colors.streak} />

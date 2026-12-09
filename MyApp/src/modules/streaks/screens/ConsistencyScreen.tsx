@@ -111,8 +111,8 @@ export function ConsistencyScreen() {
                     <Text style={t.caption}>
                       {warningsOn
                         ? s.at_risk
-                          ? `Your streak is at risk — we’ll remind you at 8 PM if ${s.today.remaining} ${s.today.remaining === 1 ? 'task is' : 'tasks are'} still open.`
-                          : 'A gentle warning arrives at 8 PM whenever today’s tasks are still open.'
+                          ? `Your streak is at risk — we’ll remind you at 8 PM if ${s.today.remaining} ${s.today.remaining === 1 ? 'habit is' : 'habits are'} still open.`
+                          : 'A gentle warning arrives at 8 PM whenever today’s habits are still open.'
                         : 'Turn on streak warnings to get an 8 PM nudge before a day slips.'}
                     </Text>
                   </View>
@@ -132,7 +132,7 @@ export function ConsistencyScreen() {
             <HeatmapLegend />
           </Card>
 
-          {completions.data?.length ? <SectionHeader title="Finished plans" /> : null}
+          {completions.data?.length ? <SectionHeader title="Finished goals" /> : null}
           {!completions.data?.length
             ? null
             : completions.data.map(c => (
@@ -142,7 +142,7 @@ export function ConsistencyScreen() {
                     <View style={styles.flex}>
                       <Text style={t.bodyStrong}>{c.track_name}</Text>
                       <Text style={t.caption}>
-                        {c.duration_days} days · {c.completed_total}/{c.required_total} tasks done
+                        {c.duration_days} days · {c.completed_total}/{c.required_total} habits done
                       </Text>
                     </View>
                     {c.bonus_points ? <Text style={styles.bonus}>+{c.bonus_points}</Text> : <Text style={t.caption}>{c.is_perfect ? 'Perfect' : 'Finished'}</Text>}
@@ -150,7 +150,7 @@ export function ConsistencyScreen() {
                 </Card>
               ))}
 
-          <Text style={styles.footnote}>Each plan you finish in a day adds 1 to your streak. Each plan you miss takes 1 away.</Text>
+          <Text style={styles.footnote}>Each goal you finish in a day adds 1 to your streak. Each goal you miss takes 1 away.</Text>
         </>
       )}
       {history.isError ? <ErrorState message={getErrorMessage(history.error)} onRetry={history.refetch} /> : null}
@@ -167,8 +167,8 @@ function StreakHero({ s }: { s: StreakSummary }) {
   const statusText = s.today.secured
     ? 'Today is secured'
     : s.today.required
-      ? `${s.today.remaining} ${s.today.remaining === 1 ? 'task' : 'tasks'} left today`
-      : 'No tasks today';
+      ? `${s.today.remaining} ${s.today.remaining === 1 ? 'habit' : 'habits'} left today`
+      : 'No habits today';
   return (
     <Card tone="hero" contentStyle={styles.heroContent}>
       <Glow color={brand.ember} size={420} intensity={0.16} style={styles.heroGlow} />

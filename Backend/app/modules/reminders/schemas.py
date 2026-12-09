@@ -5,6 +5,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 Priority = Literal["LOW", "NORMAL", "HIGH"]
+Repeat = Literal["NONE", "DAILY", "WEEKLY", "MONTHLY", "YEARLY"]
 
 from .models import ReminderStatus, WhatsAppStatus
 
@@ -28,6 +29,7 @@ class ReminderCreate(BaseModel):
     alarm_enabled: bool = False
     priority: Priority = "NORMAL"
     track_id: UUID | None = None
+    repeat: Repeat = "NONE"
 
     @field_validator("whatsapp_number")
     @classmethod
@@ -45,6 +47,7 @@ class ReminderUpdate(BaseModel):
     priority: Priority | None = None
     track_id: UUID | None = None
     clear_track: bool = False
+    repeat: Repeat | None = None
 
     @field_validator("whatsapp_number")
     @classmethod
@@ -65,6 +68,8 @@ class ReminderOut(BaseModel):
     alarm_enabled: bool
     priority: str
     track_id: UUID | None
+    repeat: str
+    repeat_start: datetime | None
     completed_at: datetime | None
     created_at: datetime
     updated_at: datetime

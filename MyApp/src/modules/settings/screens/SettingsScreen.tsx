@@ -289,7 +289,7 @@ export function SettingsScreen() {
       <SectionHeader title="Notifications" />
       <ListGroup>
         {toggle('notify_reminders', 'Reminders', 'Your date & time reminders', false, 'bell')}
-        {toggle('notify_streak_warnings', 'Streak warnings', 'At 8 PM if today’s tasks aren’t done', false, 'flame')}
+        {toggle('notify_streak_warnings', 'Streak warnings', 'At 8 PM if today’s habits aren’t done', false, 'flame')}
         {toggle('notify_achievements', 'Achievements', 'When you unlock something', false, 'award')}
         {PLAN_PURCHASE_ENABLED ? (
           <ListRow icon="message" title="WhatsApp plan" subtitle="3 free WhatsApp reminders, then ₹30 for 100" onPress={() => navigation.navigate('WhatsAppPlan')} />
@@ -366,7 +366,7 @@ export function SettingsScreen() {
             ))}
           </View>
         </View>
-        <ListRow icon="info" title="Streak rules" subtitle="+1 for each plan finished in a day, −1 for each missed" onPress={() => navigation.navigate('Consistency')} last />
+        <ListRow icon="info" title="Streak rules" subtitle="+1 for each goal done in a day, −1 for each missed" onPress={() => navigation.navigate('Consistency')} last />
       </ListGroup>
 
       <SectionHeader title="Privacy" />
@@ -397,7 +397,7 @@ export function SettingsScreen() {
           </>
         ) : null}
       </ListGroup>
-      <Text style={[t.caption, styles.note]}>Your Vault, reminders and tasks are never shown to anyone.</Text>
+      <Text style={[t.caption, styles.note]}>Your Vault, reminders and goals are never shown to anyone.</Text>
 
       <SectionHeader title="Vault" />
       <ListGroup>
