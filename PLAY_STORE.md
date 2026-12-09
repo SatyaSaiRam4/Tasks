@@ -76,7 +76,7 @@ Memo helps you remember what matters, and keep going.
 
 ✨ AND MORE
 • Melo, a friendly guide who shows you around and cheers you on
-• Today's news in Telugu and English, with links to the publishers' own sites
+• Today's news in Telugu and English, read in the app from the publishers' own pages
 • Today's weather on your Home screen (optional, approximate location only)
 • Home-screen widgets with your streak
 • Find friends by User ID and see their streak (only if they turn on their public profile; report or block anyone)

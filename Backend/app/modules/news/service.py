@@ -42,6 +42,7 @@ MAX_FEED_BYTES = 3 * 1024 * 1024
 PER_FEED = 25
 MAX_ITEMS = 60
 TITLE_MAX = 300
+SUMMARY_MAX = 280
 MAX_AGE = timedelta(days=3)
 USER_AGENT = "MemoNews/1.0 (+headlines with links to the publisher)"
 
@@ -89,6 +90,9 @@ class Headline:
     source: str
     lang: str
     published_at: datetime | None
+    # The publisher's own short summary and picture from the feed, when it has them.
+    summary: str | None = None
+    image: str | None = None
 
 
 @dataclass
@@ -105,6 +109,7 @@ _refreshing: set[str] = set()
 _TAG = re.compile(r"<[^>]+>")
 _SPACE = re.compile(r"\s+")
 _DTD = re.compile(rb"<!(DOCTYPE|ENTITY)", re.IGNORECASE)
+_IMG = re.compile(r"""<img[^>]+src=["']([^"']+)["']""", re.IGNORECASE)
 
 
 def _clean_title(raw: str | None) -> str:
@@ -133,6 +138,51 @@ def _safe_link(raw: str | None, domain: str) -> str | None:
     if not any(host == d or host.endswith("." + d) for d in domains):
         return None
     return link
+
+
+def _summary(raw: str | None, title: str) -> str | None:
+    """The feed's description as plain text, cut to a few lines; None if it adds nothing."""
+    text = _SPACE.sub(" ", html.unescape(_TAG.sub(" ", raw or ""))).strip()
+    if not text or text == title:
+        return None
+    if len(text) > SUMMARY_MAX:
+        text = text[:SUMMARY_MAX].rsplit(" ", 1)[0].rstrip(",.;:") + "…"
+    return text
+
+
+def _safe_image(raw: str | None) -> str | None:
+    """A picture URL the app may load: https only (http is upgraded), nothing odd."""
+    if not raw:
+        return None
+    url = html.unescape(raw.strip())
+    if url.startswith("http://"):
+        url = "https://" + url[7:]
+    if not url.startswith("https://") or len(url) > 1000 or any(c.isspace() for c in url):
+        return None
+    # BBC's feeds point at 240 px pictures; its image server has sharper ones at 480.
+    if url.startswith("https://ichef.bbci.co.uk/"):
+        url = url.replace("/240/", "/480/", 1)
+    return url
+
+
+def _image(node: ET.Element) -> str | None:
+    """The story's picture: media:thumbnail / media:content / an image enclosure, else the first <img>."""
+    for child in node:
+        name = _local(child.tag)
+        url = child.get("url")
+        kind = (child.get("type") or "").lower()
+        if (
+            name == "thumbnail"
+            or (name == "content" and (child.get("medium") == "image" or kind.startswith("image/")))
+            or (name == "enclosure" and kind.startswith("image/"))
+        ) and (image := _safe_image(url)):
+            return image
+    for child in node:
+        if _local(child.tag) in ("encoded", "description") and child.text:
+            match = _IMG.search(child.text)
+            if match and (image := _safe_image(match.group(1))):
+                return image
+    return None
 
 
 def _parse_time(raw: str | None) -> datetime | None:
@@ -181,7 +231,17 @@ def parse_feed(body: bytes, feed: Feed) -> list[Headline]:
         if not title or not url:
             continue
         published = _parse_time(_child_text(node, "pubDate", "published", "updated", "date"))
-        out.append(Headline(title=title, url=url, source=feed.source, lang=feed.lang, published_at=published))
+        out.append(
+            Headline(
+                title=title,
+                url=url,
+                source=feed.source,
+                lang=feed.lang,
+                published_at=published,
+                summary=_summary(_child_text(node, "description", "summary"), title),
+                image=_image(node),
+            )
+        )
         if len(out) >= PER_FEED:
             break
     return out

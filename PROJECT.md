@@ -448,10 +448,15 @@ access to anyone's Vault.
 
 The **📰 Today's news** tag in Melo's corner on Home opens **News**: today's
 headlines in Telugu and English, with a తెలుగు / English / Both switch that
-the phone remembers. Each headline shows the publisher and how long ago it
-was published; tapping it opens the story on the publisher's own site in
-the browser. Memo shows only headlines and links, never the stories
-themselves.
+the phone remembers. The newest story is a large card with its picture;
+the rest are rows with a thumbnail. Each shows the publisher, how long ago
+it was published and the feed's short summary (cut at 280 characters).
+Tapping a story opens the publisher's own page inside Memo (an in-app
+reader, `NewsArticleScreen`, with the tab bar hidden and "Open in browser"
+if the page fails). Memo never copies or stores the stories themselves:
+the full text is always the publisher's page, ads and paywall included.
+The reader only loads https pages, opens no new windows, blocks file
+access and third-party cookies.
 
 Headlines come from the publishers' public RSS feeds (no API key, no cost),
 listed in `Backend/app/modules/news/service.py`:
@@ -467,8 +472,9 @@ down keeps its last headlines; stories over 3 days old are dropped (a feed
 that stops updating doesn't show old news). Sources take turns in the list
 so one busy publisher can't fill it, and "Both" alternates the languages.
 Feeds are treated as untrusted: over 3 MB or declaring a DTD/entities is
-refused, tags are stripped from titles, and links must be https on the
-publisher's own domain. `GET /news` needs sign-in, so it can't be used as a
+refused, tags are stripped from titles and summaries, pictures must be
+https (http is upgraded), and links must be https on the publisher's own
+domain. `GET /news` needs sign-in, so it can't be used as a
 free feed proxy. Google News RSS was not used (its terms are for personal
 use); Eenadu's feed didn't work when checked (December 2026). To change a
 source, edit `FEEDS` and run `tests/test_news.py`.
@@ -740,7 +746,7 @@ refresh, forgot/reset password and the health checks needs
 | Daily habits | `GET/POST /tracks/{id}/actions`, `GET/PATCH/DELETE /actions/{id}`, `GET /actions/agenda`, `POST /actions/{id}/complete`, `POST /actions/{id}/uncomplete` |
 | Streaks | `GET /streaks/me`, `GET /streaks/history`, `GET /streaks/track-completions` |
 | Achievements | `GET /achievements` |
-| News | `GET /news?lang=te\|en\|all` (headlines, newest first, publishers taking turns; `updated_at`) |
+| News | `GET /news?lang=te\|en\|all` (headlines with summary and picture, newest first, publishers taking turns; `updated_at`) |
 | Reminders | `GET/POST /reminders`, `GET/PATCH/DELETE /reminders/{id}`, `POST /reminders/{id}/complete`, `/uncomplete`, `/snooze`, `/cancel` |
 | Vault access | `GET /vault/status`, `POST /vault/setup`, `/vault/unlock`, `/vault/change-pin`, `/vault/refresh`, `/vault/reset-pin` |
 | Vault notes | `GET/POST /vault/entries`, `GET/PATCH/DELETE /vault/entries/{id}`, `POST /vault/entries/{id}/{pin,unpin,favorite,unfavorite,archive,unarchive,trash,restore}`, `GET /vault/folders`, `POST /vault/trash/empty` |

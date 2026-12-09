@@ -18,6 +18,8 @@ class HeadlineOut(BaseModel):
     source: str
     lang: str
     published_at: datetime | None
+    summary: str | None
+    image: str | None
 
 
 class NewsOut(BaseModel):
@@ -32,6 +34,17 @@ def list_news(
 ):
     items, updated = service.headlines(lang)
     return NewsOut(
-        items=[HeadlineOut(title=h.title, url=h.url, source=h.source, lang=h.lang, published_at=h.published_at) for h in items],
+        items=[
+            HeadlineOut(
+                title=h.title,
+                url=h.url,
+                source=h.source,
+                lang=h.lang,
+                published_at=h.published_at,
+                summary=h.summary,
+                image=h.image,
+            )
+            for h in items
+        ],
         updated_at=updated,
     )
