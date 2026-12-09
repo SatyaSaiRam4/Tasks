@@ -29,21 +29,22 @@ import {
   type TrackGrid,
 } from '../routinesApi';
 import { useCompletion } from '../CompletionProvider';
+import { HabitRow, type TodayHabit } from '../TodayList';
 import { CategoryTable, TableLegend, stageLabel } from '../components';
 import type { RootStackParamList } from '../../../navigation/RootNavigator';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 type Row = TrackGrid['rows'][number];
 
-/** A plan can hold up to this many tasks. */
+/** A goal can hold up to this many daily habits. */
 const MAX_TASKS = 15;
 
 /**
- * One plan: where it is today, then its tasks date by date (tasks down the
- * side, days across, today's column in gold to tick), then a box to add a
- * task, optionally only until a date. Editing and deleting the plan sit
- * behind small icons in the header. A plan just created opens with the add
- * box first, as step 2 of making a plan.
+ * One goal: where it is today, then today's daily habits as a simple list to
+ * tick, then its history date by date (habits down the side, days across).
+ * "Add habit" adds one, optionally only until a date. Editing and deleting
+ * the goal sit behind small icons in the header. A goal just created opens
+ * with the add box first, as step 2 of making a goal.
  */
 export function TrackDetailScreen() {
   const navigation = useNavigation<Nav>();
@@ -58,7 +59,7 @@ export function TrackDetailScreen() {
   const [deleteTask, { isLoading: deletingTask }] = useDeleteActionMutation();
   const [deletePlan, { isLoading: deletingPlan }] = useDeleteTrackMutation();
 
-  // One sheet for both adding and editing a task.
+  // One sheet for both adding and editing a habit.
   const [sheet, setSheet] = useState<{ mode: 'new' } | { mode: 'edit'; row: Row } | null>(created ? { mode: 'new' } : null);
   const [taskName, setTaskName] = useState('');
   const [taskUntil, setTaskUntil] = useState<string | null>(null);
@@ -70,12 +71,12 @@ export function TrackDetailScreen() {
     return (
       <Screen>
         <ScreenHeader />
-        <ErrorState message={getErrorMessage(track.error, 'Could not load this plan.')} onRetry={track.refetch} />
+        <ErrorState message={getErrorMessage(track.error, 'Could not load this goal.')} onRetry={track.refetch} />
       </Screen>
     );
   }
 
-  // The plans list already holds this plan, so the header shows at once.
+  // The goals list already holds this goal, so the header shows at once.
   const tr = track.data ?? tracks.data?.find(item => item.id === trackId);
   const rows = grid.data?.rows ?? [];
   const today = toDateKey(new Date());
@@ -83,7 +84,7 @@ export function TrackDetailScreen() {
 
   const openNew = () => {
     if (taskLimitReached) {
-      Toast.info(`A plan can have up to ${MAX_TASKS} tasks. Delete one to add another.`, 2.5);
+      Toast.info(`A goal can have up to ${MAX_TASKS} daily habits. Delete one to add another.`, 2.5);
       return;
     }
     setTaskName('');
@@ -103,10 +104,10 @@ export function TrackDetailScreen() {
     try {
       if (sheet.mode === 'new') {
         await createTask({ trackId, title, repeat_type: 'DAILY', end_date: taskUntil }).unwrap();
-        // Stay open for the next one: most plans get a few tasks at once.
+        // Stay open for the next one: most goals get a few habits at once.
         setTaskName('');
         setTaskUntil(null);
-        Toast.success('Task added.', 1);
+        Toast.success('Habit added.', 1);
         if ((tr?.action_count ?? 0) + 1 >= MAX_TASKS) setSheet(null);
       } else {
         await updateTask({
@@ -117,7 +118,7 @@ export function TrackDetailScreen() {
         setSheet(null);
       }
     } catch (err) {
-      Toast.fail(getErrorMessage(err, 'Could not save this task.'), 2);
+      Toast.fail(getErrorMessage(err, 'Could not save this habit.'), 2);
     }
   };
 
@@ -147,6 +148,14 @@ export function TrackDetailScreen() {
     return until ? `until ${formatDayMonth(until)}` : undefined;
   };
   const firstTask = !rows.length && Boolean(grid.data);
+  // Today's column of the table, as a plain list to tick.
+  const todayIndex = grid.data ? grid.data.days.indexOf(grid.data.today) : -1;
+  const todayHabits: TodayHabit[] =
+    todayIndex < 0
+      ? []
+      : rows
+          .filter(row => row.cells[todayIndex] === 'TODO' || row.cells[todayIndex] === 'DONE')
+          .map(row => ({ actionId: row.action_id, title: row.title, done: row.cells[todayIndex] === 'DONE', note: untilLine(row) }));
 
   return (
     <Screen
@@ -161,8 +170,8 @@ export function TrackDetailScreen() {
         title={tr?.name}
         right={
           <View style={styles.headerIcons}>
-            <IconButton icon="edit" accessibilityLabel="Edit plan" onPress={() => navigation.navigate('TrackEditor', { trackId })} />
-            <IconButton icon="trash" color={colors.danger} accessibilityLabel="Delete plan" onPress={() => setConfirmDelete(true)} />
+            <IconButton icon="edit" accessibilityLabel="Edit goal" onPress={() => navigation.navigate('TrackEditor', { trackId })} />
+            <IconButton icon="trash" color={colors.danger} accessibilityLabel="Delete goal" onPress={() => setConfirmDelete(true)} />
           </View>
         }
       />
@@ -183,30 +192,49 @@ export function TrackDetailScreen() {
           onPress={openNew}
           style={({ pressed }) => [styles.addPill, taskLimitReached && styles.addPillOff, pressed && styles.pressed]}
           accessibilityRole="button"
-          accessibilityLabel="Add task"
+          accessibilityLabel="Add habit"
         >
           <Icon name="plus" size={15} color={taskLimitReached ? colors.textTertiary : colors.onPrimary} strokeWidth={2.4} />
-          <Text style={[styles.addPillText, taskLimitReached && styles.addPillTextOff]}>Add task</Text>
+          <Text style={[styles.addPillText, taskLimitReached && styles.addPillTextOff]}>Add habit</Text>
         </Pressable>
         {firstTask ? (
-          <Text style={[t.caption, styles.flex]}>Step 2: add the daily tasks for this plan.</Text>
+          <Text style={[t.caption, styles.flex]}>Step 2: add the daily habits for this goal.</Text>
         ) : (
           <Text style={[t.caption, styles.flex]} numberOfLines={1}>
-            {tr?.action_count ?? rows.length} of {MAX_TASKS} tasks
+            {tr?.action_count ?? rows.length} of {MAX_TASKS} habits
           </Text>
         )}
       </View>
 
+      {todayHabits.length ? (
+        <>
+          <SectionHeader title="Today" style={styles.section} />
+          <Card padded={false} contentStyle={styles.todayCard}>
+            {todayHabits.map((habit, i) => (
+              <HabitRow
+                key={habit.actionId}
+                habit={habit}
+                onOpen={() => {
+                  const row = rows.find(r => r.action_id === habit.actionId);
+                  if (row) openTask(row);
+                }}
+                last={i === todayHabits.length - 1}
+              />
+            ))}
+          </Card>
+          <Text style={styles.hint}>Tap the circle when you’ve done it today. Tap a name to change or delete it.</Text>
+        </>
+      ) : null}
+
       {rows.length ? (
         <>
-          <SectionHeader title="Tasks by date" style={styles.section} />
+          <SectionHeader title="History" style={styles.section} />
           {grid.data ? (
             <CategoryTable grid={grid.data} onToggle={toggle} onTaskPress={openTask} subtitle={untilLine} />
           ) : (
             <Skeleton height={160} rounded={20} />
           )}
           <TableLegend />
-          <Text style={styles.hint}>Tick a box in today’s gold column when you finish that task. Tap a task’s name to edit it.</Text>
         </>
       ) : !grid.data ? (
         <Skeleton height={160} rounded={20} style={styles.section} />
@@ -215,11 +243,11 @@ export function TrackDetailScreen() {
       <Sheet
         visible={Boolean(sheet)}
         onClose={() => setSheet(null)}
-        title={sheet?.mode === 'edit' ? 'Edit task' : 'New task'}
+        title={sheet?.mode === 'edit' ? 'Edit habit' : 'New daily habit'}
         placement="top"
       >
         <TextField
-          label="Task"
+          label="Daily habit"
           value={taskName}
           onChangeText={setTaskName}
           placeholder="e.g. Walk 20 minutes"
@@ -233,20 +261,20 @@ export function TrackDetailScreen() {
           label="Until (optional)"
           value={taskUntil}
           onChange={setTaskUntil}
-          placeholder="Every day until the plan ends"
+          placeholder="Every day until the goal ends"
           minDate={today}
           maxDate={tr?.end_date ?? undefined}
           clearable
         />
         <Button
-          label={sheet?.mode === 'edit' ? 'Save' : 'Add task'}
+          label={sheet?.mode === 'edit' ? 'Save' : 'Add habit'}
           icon={sheet?.mode === 'edit' ? undefined : 'plus'}
           onPress={saveTask}
           loading={adding || saving}
           disabled={!taskName.trim()}
         />
         {sheet?.mode === 'edit' ? (
-          <Button label="Delete task" icon="trash" variant="dangerGhost" onPress={removeTask} loading={deletingTask} style={styles.mtSm} />
+          <Button label="Delete habit" icon="trash" variant="dangerGhost" onPress={removeTask} loading={deletingTask} style={styles.mtSm} />
         ) : (
           <Button label="Done" variant="ghost" onPress={() => setSheet(null)} style={styles.mtSm} />
         )}
@@ -257,7 +285,7 @@ export function TrackDetailScreen() {
         destructive
         icon="trash"
         title={`Delete “${tr?.name ?? ''}”?`}
-        message="Its tasks will be removed. Your streak points stay."
+        message="Its daily habits will be removed. Your streak points stay."
         confirmLabel="Delete"
         loading={deletingPlan}
         onConfirm={removePlan}
@@ -267,7 +295,7 @@ export function TrackDetailScreen() {
   );
 }
 
-/** The plan at a glance: today's ring, where the plan is, and its dates. */
+/** The goal at a glance: today's ring, where the goal is, and its dates. */
 function Overview({
   required,
   completed,
@@ -341,6 +369,10 @@ const styles = StyleSheet.create({
     ...t.caption,
     textAlign: 'center',
     marginTop: spacing.sm,
+  },
+  todayCard: {
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.xs,
   },
   mtSm: {
     marginTop: spacing.sm,

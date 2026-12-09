@@ -113,7 +113,7 @@ def create_track(db: Session, user: User, data: dict) -> TrackOut:
     )
     if (running or 0) >= config.MAX_ACTIVE_PLANS:
         raise HTTPException(
-            status.HTTP_409_CONFLICT, f"You can have up to {config.MAX_ACTIVE_PLANS} plans. Finish or delete one to add another."
+            status.HTTP_409_CONFLICT, f"You can have up to {config.MAX_ACTIVE_PLANS} goals. Finish or delete one to add another."
         )
     start = data.get("start_date") or today
     if data.get("end_date") and data["end_date"] < start:

@@ -21,13 +21,13 @@ import type { RootStackParamList } from '../../../navigation/RootNavigator';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
-/** Quick starts for a new plan's name and length. */
+/** Quick starts for a new goal's name and length. */
 const NAME_IDEAS = ['Fitness', 'Study', 'Reading', 'Meditation', 'Healthy eating'];
 const LENGTHS = [7, 21, 30, 90];
 
 /**
- * Create a plan in two numbered steps (name, then how long), or edit
- * a plan's name and dates.
+ * Create a goal in two numbered steps (name, then how long), or edit
+ * a goal's name and dates.
  */
 export function TrackEditorScreen() {
   const navigation = useNavigation<Nav>();
@@ -59,7 +59,7 @@ export function TrackEditorScreen() {
 
   const save = async () => {
     setError(null);
-    if (!name.trim()) return setError('Give your plan a name.');
+    if (!name.trim()) return setError('Give your goal a name.');
     if (end < start) return setError('The end date must be on or after the start date.');
     if (datesChanged && hasHistory && !confirmDates) return setConfirmDates(true);
     setConfirmDates(false);
@@ -71,18 +71,18 @@ export function TrackEditorScreen() {
         navigation.goBack();
       } else {
         const tr = await create(body).unwrap();
-        // Step 2 happens on the plan itself: it opens ready to add tasks.
+        // Step 2 happens on the goal itself: it opens ready to add habits.
         navigation.replace('TrackDetail', { trackId: tr.id, created: true });
       }
     } catch (err) {
-      setError(getErrorMessage(err, 'Could not save this plan.'));
+      setError(getErrorMessage(err, 'Could not save this goal.'));
     }
   };
 
   if (editing && existing.isLoading) {
     return (
       <Screen edges={['top', 'bottom']}>
-        <ScreenHeader title="Edit plan" subtitle="Plan" close />
+        <ScreenHeader title="Edit goal" subtitle="Goal" close />
         <Skeleton height={56} rounded={14} style={styles.skelGap} />
         <Skeleton height={56} rounded={14} style={styles.skelGap} />
         <Skeleton height={56} rounded={28} style={styles.skelGap} />
@@ -92,11 +92,11 @@ export function TrackEditorScreen() {
 
   return (
     <Screen edges={['top', 'bottom']}>
-      <ScreenHeader title={editing ? 'Edit plan' : 'New plan'} subtitle="Plan" close />
-      <Text style={styles.intro}>{editing ? 'Change the name or the dates of this plan.' : 'A plan is a goal with an end date. You do its tasks every day until then.'}</Text>
+      <ScreenHeader title={editing ? 'Edit goal' : 'New goal'} subtitle="Goal" close />
+      <Text style={styles.intro}>{editing ? 'Change the name or the dates of this goal.' : 'Something you want to achieve by a date, like “Get fit in 30 days”. Next you add the small habits you’ll do every day to get there.'}</Text>
 
-      <Step number={1} title="Name your plan" />
-      <TextField value={name} onChangeText={setName} placeholder="e.g. 30 days of fitness" maxLength={80} autoFocus={!editing} />
+      <Step number={1} title="What’s your goal?" />
+      <TextField value={name} onChangeText={setName} placeholder="e.g. Get fit in 30 days" maxLength={80} autoFocus={!editing} />
       {editing ? null : (
         <ChipRow style={styles.chips}>
           {NAME_IDEAS.map(idea => (
@@ -124,12 +124,12 @@ export function TrackEditorScreen() {
       {editing ? null : (
         <View style={styles.next}>
           <Icon name="list" size={16} color={colors.gold} />
-          <Text style={[t.caption, styles.flex]}>Next, you’ll add the daily tasks for this plan.</Text>
+          <Text style={[t.caption, styles.flex]}>Next, you’ll add the daily habits for this goal.</Text>
         </View>
       )}
 
       {error ? <Text style={styles.error}>{error}</Text> : null}
-      <Button label={editing ? 'Save changes' : 'Create plan · next: tasks'} onPress={save} loading={creating || updating} size="lg" />
+      <Button label={editing ? 'Save changes' : 'Create goal · next: habits'} onPress={save} loading={creating || updating} size="lg" />
 
       <ConfirmSheet
         visible={confirmDates}
@@ -144,7 +144,7 @@ export function TrackEditorScreen() {
   );
 }
 
-/** A numbered step heading: "1  Name your plan". */
+/** A numbered step heading: "1  What’s your goal?". */
 function Step({ number, title, hint }: { number: number; title: string; hint?: string }) {
   return (
     <View style={styles.step}>

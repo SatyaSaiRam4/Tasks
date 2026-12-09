@@ -42,7 +42,7 @@ def get_owned_action(db: Session, user_id: UUID, action_id: UUID) -> Action:
 def _validate_dates(action: Action, track: Track) -> None:
     """A task's own dates must sit inside its plan's period."""
     if track.end_date is not None and action.end_date is not None and action.end_date > track.end_date:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "A task can't end after its plan ends.")
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "A habit can't end after its goal ends.")
 
 
 def _validate_schedule(action: Action) -> None:
@@ -89,7 +89,7 @@ def create_action(db: Session, user: User, track_id: UUID, data: dict) -> Action
         )
     )
     if (live or 0) >= config.MAX_TASKS_PER_PLAN:
-        raise HTTPException(status.HTTP_409_CONFLICT, f"A plan can have up to {config.MAX_TASKS_PER_PLAN} tasks.")
+        raise HTTPException(status.HTTP_409_CONFLICT, f"A goal can have up to {config.MAX_TASKS_PER_PLAN} daily habits.")
     max_sort = db.scalar(select(func.max(Action.sort_order)).where(Action.track_id == track.id)) or 0
     action = Action(user_id=user.id, track_id=track.id, sort_order=max_sort + 1, **data)
     if action.repeat_type != RepeatType.WEEKLY:

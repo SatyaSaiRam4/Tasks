@@ -21,20 +21,20 @@ type Nav = NativeStackNavigationProp<RootStackParamList>;
 
 const MAX_PLANS = 10;
 
-/** Active plans first, then upcoming, then finished. */
+/** Active goals first, then upcoming, then finished. */
 const ORDER: Record<Track['status'], number> = { ACTIVE: 0, UPCOMING: 1, ENDED: 2, ARCHIVED: 3 };
 
 /**
- * The Plans tab: today's progress across every plan, then one list of plans
+ * The Goals tab: today's progress across every goal, then one list of goals
  * (each card says if it is running, starting soon or finished). New users
- * see how plans work first.
+ * see how goals work first.
  */
 export function RoutinesScreen() {
   const navigation = useNavigation<Nav>();
   const tracks = useListTracksQuery();
   const running = (tracks.data ?? []).filter(tr => tr.status === 'ACTIVE' || tr.status === 'UPCOMING').length;
   const newPlan = () => {
-    if (running >= MAX_PLANS) Toast.info(`You can have up to ${MAX_PLANS} plans. Finish or delete one to add another.`, 2.5);
+    if (running >= MAX_PLANS) Toast.info(`You can have up to ${MAX_PLANS} goals. Finish or delete one to add another.`, 2.5);
     else navigation.navigate('TrackEditor');
   };
   const { columns, wideWidth } = useLayout();
@@ -46,17 +46,17 @@ export function RoutinesScreen() {
       wide
       onRefresh={tracks.refetch}
       refreshing={tracks.isFetching}
-      footer={plans.length ? <Fab accessibilityLabel="New plan" onPress={newPlan} /> : null}
+      footer={plans.length ? <Fab accessibilityLabel="New goal" onPress={newPlan} /> : null}
     >
       <TopBar />
       {tracks.isLoading ? (
         <SkeletonList count={3} height={96} />
       ) : tracks.isError ? (
-        <ErrorState message={getErrorMessage(tracks.error, 'Could not load your plans.')} onRetry={tracks.refetch} />
+        <ErrorState message={getErrorMessage(tracks.error, 'Could not load your goals.')} onRetry={tracks.refetch} />
       ) : !plans.length ? (
         <FadeIn>
           <HowItWorks />
-          <Button label="Create your first plan" icon="plus" size="lg" onPress={newPlan} style={styles.start} />
+          <Button label="Create your first goal" icon="plus" size="lg" onPress={newPlan} style={styles.start} />
         </FadeIn>
       ) : (
         <>
@@ -76,19 +76,19 @@ export function RoutinesScreen() {
   );
 }
 
-/** One glance at today: how many of today's tasks are done across all plans. */
+/** One glance at today: how many of today's habits are done across all goals. */
 function TodaySummary({ plans }: { plans: Track[] }) {
   const active = plans.filter(tr => tr.status === 'ACTIVE');
   const required = active.reduce((n, tr) => n + tr.today_required, 0);
   const done = active.reduce((n, tr) => n + Math.min(tr.today_completed, tr.today_required), 0);
   const allDone = required > 0 && done >= required;
   const headline = !active.length
-    ? 'No plan is running today'
+    ? 'No goal is running today'
     : required === 0
       ? 'Nothing due today'
       : allDone
         ? 'Today is complete'
-        : `${required - done} ${required - done === 1 ? 'task' : 'tasks'} left today`;
+        : `${required - done} ${required - done === 1 ? 'habit' : 'habits'} left today`;
   return (
     <Card tone="hero" contentStyle={styles.summary} accessibilityLabel={`${headline}. ${done} of ${required} done.`}>
       <ProgressRing progress={required ? done / required : 0} size={72} stroke={6} colorsPair={allDone ? gradients.success : gradients.primary}>
@@ -98,7 +98,7 @@ function TodaySummary({ plans }: { plans: Track[] }) {
         <Text style={styles.summaryEyebrow}>Today</Text>
         <Text style={styles.summaryTitle}>{headline}</Text>
         <Text style={styles.summaryMeta}>
-          {done} of {required} done · {active.length} active {active.length === 1 ? 'plan' : 'plans'}
+          {done} of {required} done · {active.length} active {active.length === 1 ? 'goal' : 'goals'}
         </Text>
       </View>
     </Card>

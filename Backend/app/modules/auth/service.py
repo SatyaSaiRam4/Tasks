@@ -184,7 +184,7 @@ def request_account_deletion(db: Session, email: str) -> None:
         "Your Memo account deletion code",
         f"Hi {user.display_name},\n\nYour code to delete your Memo account is {code}. "
         f"It expires in {RESET_CODE_TTL_MINUTES} minutes.\n\n"
-        "Entering it permanently deletes your account and everything in it: plans, tasks, "
+        "Entering it permanently deletes your account and everything in it: goals, daily habits, "
         "reminders, streaks, wallet, Vault notes, photos and voice notes. This can't be undone.\n\n"
         "If you didn't ask for this, ignore this email: nothing will be deleted.",
     )

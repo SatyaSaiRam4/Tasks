@@ -16,7 +16,7 @@ const native = NativeModules.MemoWidget as WidgetModule | undefined;
 export function updateWidget(data: { streak: number; done: number; total: number; next?: { title: string; at: string } | null }) {
   if (Platform.OS !== 'android' || !native) return;
   const today =
-    data.total === 0 ? 'Nothing due today' : data.done >= data.total ? `All ${data.total} tasks done today ✓` : `Today: ${data.done} of ${data.total} tasks done`;
+    data.total === 0 ? 'Nothing due today' : data.done >= data.total ? `All ${data.total} habits done today ✓` : `Today: ${data.done} of ${data.total} habits done`;
   const next = data.next ? `⏰ ${data.next.title} · ${formatDateTime(data.next.at)}` : 'No reminders coming up';
   native.update(true, data.streak, today, next);
 }

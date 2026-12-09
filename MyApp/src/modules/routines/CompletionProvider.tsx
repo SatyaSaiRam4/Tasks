@@ -61,23 +61,23 @@ export function CompletionProvider({ children }: { children: React.ReactNode }) 
           title: result.plan_just_finished ? 'Congrats! +1 streak' : `Streak ${result.current_streak}`,
           subtitle:
             result.current_streak > 1
-              ? 'All of today’s plans are done. Brilliant!'
-              : 'All of today’s plans are done. Come back tomorrow to keep it going.',
+              ? 'All of today’s goals are done. Brilliant!'
+              : 'All of today’s goals are done. Come back tomorrow to keep it going.',
           stats: [
             { label: 'Current', value: String(result.current_streak) },
             { label: 'Best', value: String(result.best_streak) },
           ],
         });
       } else if (result.plan_just_finished) {
-        // One plan finished for today: that's a streak point, so celebrate it.
+        // One goal done for today: that's a streak point, so celebrate it.
         const left = (result.plans_due ?? 0) - (result.plans_done ?? 0);
         celebrate({
           icon: 'flame',
           tone: 'streak',
-          eyebrow: 'Plan complete',
+          eyebrow: 'Goal done for today',
           title: 'Congrats! You earned 1 streak',
           subtitle: `${result.plan_name ? `“${result.plan_name}” is done for today. ` : ''}${
-            left > 0 ? `${left} more plan${left === 1 ? '' : 's'} to go today.` : ''
+            left > 0 ? `${left} more goal${left === 1 ? '' : 's'} to go today.` : ''
           }`.trim(),
           stats: [
             { label: 'Current', value: String(result.current_streak) },

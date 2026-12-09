@@ -62,7 +62,7 @@ export function weatherCare(w: Weather): string {
   if (t >= 35) return `${t}°${at}, very hot 🥵 Drink lots of water and stay in the shade.`;
   if (t >= 30) return `Sunny and ${t}°${at} ☀️ Keep a water bottle with you.`;
   if (w.kind === 'clear') return `A lovely ${t}°${at} ☀️ Good day to get things done!`;
-  return `Cloudy and ${t}°${at} ☁️ Cosy weather for your tasks.`;
+  return `Cloudy and ${t}°${at} ☁️ Cosy weather for your habits.`;
 }
 
 async function hasPermission(): Promise<boolean> {

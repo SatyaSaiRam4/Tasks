@@ -868,7 +868,7 @@ function makePlanCard(title, tasks) {
     c.textAlign = 'left';
     c.fillStyle = '#d4af6a';
     c.font = '700 24px sans-serif';
-    c.fillText('MEMO · PLAN', 36, 52);
+    c.fillText('MEMO · GOAL', 36, 52);
     c.fillStyle = '#efe9dc';
     c.font = '800 38px sans-serif';
     c.fillText(title, 36, 100);
@@ -1676,7 +1676,7 @@ const SCENES = [
       P.riya.root.rotation.y = -0.35;
       P.plan.userData.draw(1, 0);
       say(P, P.satya, 'Riya, I want to get fit in 30 days! 💪', 0.4, { until: 3.2 });
-      say(P, P.riya, 'Make it a plan in Memo, Satya: a few small tasks every day.', 3.4, { gold: true, until: 6.6 });
+      say(P, P.riya, 'Make it a goal in Memo, Satya: a few small habits every day.', 3.4, { gold: true, until: 6.6 });
       say(P, P.satya, 'Streak 7! I got the Bronze badge! 🥉', 12.0, { until: 14.8 });
       say(P, P.riya, 'And your streaks can earn real money too! 💰', 15.0, { gold: true });
     },

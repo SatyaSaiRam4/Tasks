@@ -66,7 +66,7 @@ export function DeleteAccountScreen() {
       </Text>
       <View style={styles.list}>
         {[
-          'Plans, tasks and reminders (including their WhatsApp numbers)',
+          'Goals, daily habits and reminders (including their WhatsApp numbers)',
           REWARDS_ENABLED ? 'Streaks, badges and wallet points (including payouts not yet paid)' : 'Streaks, badges and points',
           'Vault notes, photos and voice notes',
           'Your profile and settings',

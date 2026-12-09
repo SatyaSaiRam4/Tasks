@@ -213,7 +213,7 @@ export function WelcomeStory({ onDone }: { onDone: () => void }) {
             onPress={() => go(0, true)}
             hitSlop={10}
             accessibilityRole="button"
-            accessibilityLabel="Watch part 2: Satya's story about plans, streaks and the Vault"
+            accessibilityLabel="Watch part 2: Satya's story about goals, streaks and the Vault"
             style={({ pressed }) => [styles.moreLink, pressed && styles.pressed]}
           >
             <Icon name="play" size={11} color={colors.heroTextTertiary} strokeWidth={2.2} />
@@ -381,7 +381,7 @@ function PlanScene() {
     <Duo
       lines={[
         { who: 'Satya', mood: 'happy', text: 'Riya, I want to get fit in 30 days! 💪' },
-        { who: 'Riya', mood: 'happy', text: 'Make it a plan in Memo, Satya: a few small tasks every day.' },
+        { who: 'Riya', mood: 'happy', text: 'Make it a goal in Memo, Satya: a few small habits every day.' },
         { who: 'Satya', mood: 'surprised', text: 'Streak 7! I got the Bronze badge! 🥉' },
         REWARDS_ENABLED
           ? { who: 'Riya', mood: 'happy', text: 'And your streaks can earn real money too! 💰' }
@@ -404,7 +404,7 @@ function VaultScene() {
 
 const FEATURES: { icon: RealIconName; title: string; text: string }[] = [
   { icon: 'bell', title: 'Reminders', text: WHATSAPP_REMINDERS_ENABLED ? 'Right on the day, even months ahead, and on WhatsApp too' : 'Right on the day, even months ahead' },
-  { icon: 'target', title: 'Plans', text: 'Big goals as small daily tasks' },
+  { icon: 'target', title: 'Goals', text: 'Big goals as small daily habits' },
   { icon: 'flame', title: 'Streaks and badges', text: REWARDS_ENABLED ? 'Keep going, and earn real money' : 'Keep going, and earn badges' },
   { icon: 'lock', title: 'Private Vault', text: 'Notes, voice and photos behind your PIN' },
 ];

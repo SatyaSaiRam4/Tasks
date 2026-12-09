@@ -5,9 +5,11 @@ from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core import timeutil
 from app.modules.whatsapp import service as whatsapp
 
 from .models import Reminder, ReminderStatus, WhatsAppStatus
+from .repeat import next_time
 
 
 def _require_verified(db: Session, phone: str | None) -> None:
@@ -29,6 +31,21 @@ def _require_allowance(db: Session, user_id: UUID) -> None:
 
 def _whatsapp_status_for(whatsapp_number: str | None) -> WhatsAppStatus:
     return WhatsAppStatus.PENDING if whatsapp_number else WhatsAppStatus.NOT_REQUESTED
+
+
+def _timezone(db: Session, user_id: UUID) -> str | None:
+    from app.modules.auth.models import User
+
+    user = db.get(User, user_id)
+    return user.timezone if user else None
+
+
+def _move_to_next(reminder: Reminder, after: datetime, tz_name: str | None) -> None:
+    """A repeating reminder goes on to its next time after `after`, not done,
+    with its WhatsApp message (if any) armed again for that time."""
+    reminder.remind_at = next_time(reminder.repeat_start or reminder.remind_at, reminder.repeat, after, tz_name)
+    reminder.completed_at = None
+    reminder.whatsapp_status = _whatsapp_status_for(reminder.whatsapp_number)
 
 
 def _get_owned_reminder(db: Session, user_id: UUID, reminder_id: UUID) -> Reminder:
@@ -73,7 +90,9 @@ def create_reminder(db: Session, user_id: UUID, data: dict) -> Reminder:
         alarm_enabled=bool(data.get("alarm_enabled")),
         priority=data.get("priority") or "NORMAL",
         track_id=data.get("track_id"),
+        repeat=data.get("repeat") or "NONE",
     )
+    reminder.repeat_start = reminder.remind_at if reminder.repeat != "NONE" else None
     db.add(reminder)
     db.commit()
     db.refresh(reminder)
@@ -92,6 +111,13 @@ def update_reminder(db: Session, user_id: UUID, reminder_id: UUID, fields: dict)
     whatsapp_touched = clear_whatsapp or "whatsapp_number" in fields or "remind_at" in fields
     if fields.get("alarm_enabled") is None:
         fields.pop("alarm_enabled", None)
+    if fields.get("repeat") is None:
+        fields.pop("repeat", None)
+    # Only a real change of time or repeat starts the count again (saving a
+    # monthly "31st" reminder shown on 28 Feb mustn't make it the 28th for good).
+    schedule_touched = ("remind_at" in fields and fields["remind_at"] != reminder.remind_at) or (
+        "repeat" in fields and fields["repeat"] != reminder.repeat
+    )
     if fields.get("track_id") is not None:
         _validate_track(db, user_id, fields["track_id"])
     if fields.get("whatsapp_number") and fields["whatsapp_number"] != reminder.whatsapp_number:
@@ -103,6 +129,11 @@ def update_reminder(db: Session, user_id: UUID, reminder_id: UUID, fields: dict)
         reminder.whatsapp_number = None
     if clear_track:
         reminder.track_id = None
+    if schedule_touched:
+        # A new time or a new repeat starts the count again from this time.
+        reminder.repeat_start = reminder.remind_at if reminder.repeat != "NONE" else None
+        if reminder.repeat != "NONE":
+            reminder.completed_at = None
 
     if whatsapp_touched and reminder.whatsapp_number:
         # Another WhatsApp message will go out: the account needs something left.
@@ -130,6 +161,12 @@ def cancel_reminder(db: Session, user_id: UUID, reminder_id: UUID) -> Reminder:
 
 def set_completed(db: Session, user_id: UUID, reminder_id: UUID, completed: bool) -> Reminder:
     reminder = _get_owned_reminder(db, user_id, reminder_id)
+    if completed and reminder.repeat != "NONE":
+        # Done for this time: it moves on to the next one instead.
+        _move_to_next(reminder, max(timeutil.utc_now(), reminder.remind_at), _timezone(db, user_id))
+        db.commit()
+        db.refresh(reminder)
+        return reminder
     reminder.completed_at = datetime.now(UTC) if completed else None
     if completed and reminder.whatsapp_status == WhatsAppStatus.PENDING:
         reminder.whatsapp_status = WhatsAppStatus.NOT_REQUESTED
@@ -182,7 +219,8 @@ def get_due_whatsapp_reminders(db: Session) -> list[Reminder]:
 def auto_complete_due(db: Session, whatsapp_ready: bool, now: datetime | None = None) -> int:
     """Marks reminders done once their time has passed: the notification has
     fired, so they move to the app's Done tab by themselves (and the daily
-    cleanup deletes them 7 days later). One still waiting for its WhatsApp
+    cleanup deletes them 7 days later). A repeating reminder moves on to its
+    next time instead. One still waiting for its WhatsApp
     send is left until the send has been tried, unless WhatsApp isn't set up
     or 30 minutes have gone by. Returns how many were marked."""
     now = now or datetime.now(UTC)
@@ -196,7 +234,14 @@ def auto_complete_due(db: Session, whatsapp_ready: bool, now: datetime | None = 
         (~waiting) | stale if whatsapp_ready else due,
     )
     reminders = list(db.scalars(stmt))
+    zones: dict[UUID, str | None] = {}
     for reminder in reminders:
+        if reminder.repeat != "NONE":
+            # A repeating one isn't done: it moves on to its next time.
+            if reminder.user_id not in zones:
+                zones[reminder.user_id] = _timezone(db, reminder.user_id)
+            _move_to_next(reminder, now, zones[reminder.user_id])
+            continue
         reminder.completed_at = reminder.remind_at
         if reminder.whatsapp_status == WhatsAppStatus.PENDING:
             reminder.whatsapp_status = WhatsAppStatus.FAILED if whatsapp_ready else WhatsAppStatus.NOT_REQUESTED

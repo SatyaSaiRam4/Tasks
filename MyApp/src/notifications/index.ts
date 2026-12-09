@@ -27,10 +27,11 @@ import notifee, {
   type Notification,
 } from 'react-native-notify-kit';
 import { formatClock } from '../utils/date';
+import { upcomingTimes, type Repeat } from '../modules/reminders/repeat';
 
 const CHANNELS = {
   reminders: { id: 'reminders', name: 'Reminders', importance: AndroidImportance.HIGH },
-  actions: { id: 'actions', name: 'Tasks', importance: AndroidImportance.DEFAULT },
+  actions: { id: 'actions', name: 'Daily habits', importance: AndroidImportance.DEFAULT },
   streak: { id: 'streak', name: 'Streak warnings', importance: AndroidImportance.HIGH },
 };
 
@@ -244,8 +245,38 @@ export function reminderMessage(title: string, note: string | null | undefined, 
   return { title: `🔔 ${title}`, body: extra ? `${time} · ${extra}` : `Memo reminder for ${time}` };
 }
 
+/** Ids of a repeating reminder's later times: `<id>~1`, `<id>~2`, … */
+const LATER = '~';
+
+/**
+ * Schedules a reminder: its next time under its own id, and, when it repeats,
+ * the times after that as well (two weeks of a daily one, six months of a
+ * monthly one…), so it keeps ringing even if Memo isn't opened. Opening Memo
+ * schedules them again from the latest next time.
+ */
+export async function scheduleReminder(r: {
+  id: string;
+  title: string;
+  note: string | null | undefined;
+  remind_at: string;
+  alarm_enabled: boolean;
+  repeat?: Repeat | null;
+  repeat_start?: string | null;
+}): Promise<void> {
+  const ids = await notifee.getTriggerNotificationIds();
+  await Promise.all(ids.filter(id => id.startsWith(`${r.id}${LATER}`)).map(id => notifee.cancelTriggerNotification(id)));
+  const times = upcomingTimes(r);
+  for (let i = 0; i < times.length; i++) {
+    const message = reminderMessage(r.title, r.note, times[i], r.alarm_enabled);
+    await schedule(i === 0 ? r.id : `${r.id}${LATER}${i}`, CHANNELS.reminders.id, message.title, message.body, times[i], r.alarm_enabled);
+  }
+}
+
+/** Cancels a reminder's notification, and every later time of a repeating one. */
 export async function cancelReminderNotification(reminderId: string): Promise<void> {
   await notifee.cancelTriggerNotification(reminderId);
+  const ids = await notifee.getTriggerNotificationIds();
+  await Promise.all(ids.filter(id => id.startsWith(`${reminderId}${LATER}`)).map(id => notifee.cancelTriggerNotification(id)));
 }
 
 // ---- Actions -------------------------------------------------------------------
@@ -265,7 +296,7 @@ export async function syncActionNotifications(actions: PlannedAction[]): Promise
   for (const a of actions) {
     const [y, m, d] = a.dateKey.split('-').map(Number);
     const [hh, mm] = a.timeOfDay.split(':').map(Number);
-    await schedule(`${ACTION_PREFIX}${a.id}-${a.dateKey}`, CHANNELS.actions.id, `✅ ${a.title}`, `Time for this task in “${a.trackName}”. Tick it in Memo when it’s done.`, new Date(y, m - 1, d, hh, mm));
+    await schedule(`${ACTION_PREFIX}${a.id}-${a.dateKey}`, CHANNELS.actions.id, `✅ ${a.title}`, `Time for this habit (goal: “${a.trackName}”). Tick it in Memo when it’s done.`, new Date(y, m - 1, d, hh, mm));
   }
 }
 
@@ -278,12 +309,12 @@ export async function syncStreakWarning(opts: { dateKey: string; streak: number;
   if (!opts.enabled || opts.remaining <= 0 || opts.streak <= 0) return;
   const [y, m, d] = opts.dateKey.split('-').map(Number);
   const at = new Date(y, m - 1, d, STREAK_WARNING_HOUR, 0);
-  const plural = opts.remaining === 1 ? 'task' : 'tasks';
+  const plural = opts.remaining === 1 ? 'habit' : 'habits';
   await schedule(
     `${STREAK_PREFIX}${opts.dateKey}`,
     CHANNELS.streak.id,
     `🔥 ${opts.remaining} ${plural} left today`,
-    `Finish them before midnight to keep your streak growing. A plan left unfinished costs 1 point.`,
+    `Finish them before midnight to keep your streak growing. A goal left unfinished costs 1 point.`,
     at,
   );
 }

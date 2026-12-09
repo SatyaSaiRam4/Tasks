@@ -5,14 +5,14 @@ import { useIsFocused, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import type { CompositeNavigationProp } from '@react-navigation/native';
-import { brand, colors, font, gradients, radius, spacing, type as t, withAlpha } from '../../../theme';
+import { brand, colors, font, radius, spacing, type as t } from '../../../theme';
 import { Screen } from '../../../components/Screen';
 import { Card } from '../../../components/Card';
 import { RealIcon } from '../../../components/RealIcon';
 import { ErrorState, FadeIn, Skeleton } from '../../../components/Feedback';
 import { Glow } from '../../../components/Gradient';
 import { Icon } from '../../../components/Icon';
-import { AnimatedNumber, ProgressBar } from '../../../components/Progress';
+import { AnimatedNumber } from '../../../components/Progress';
 import { useMotion } from '../../../hooks/useMotion';
 import { TopBar } from '../../../components/ScreenHeader';
 import { useLoop } from '../../../animations';
@@ -21,7 +21,7 @@ import { getErrorMessage } from '../../../utils/apiError';
 import { formatDateTime } from '../../../utils/date';
 import { useGetDashboardQuery, useGetTrackCompletionsQuery } from '../../streaks/streaksApi';
 import { useListTracksQuery } from '../../routines/routinesApi';
-import { categoryColor } from '../../routines/components';
+import { TodayGoals } from '../../routines/TodayList';
 import { BadgeStrip, useBadges } from '../../streaks/Tiers';
 import { hasQueuedForHome, subscribeHomeQueue, takeQueuedForHome } from '../../streaks/homeQueue';
 import { MeloCorner } from '../../satya/MeloCorner';
@@ -39,8 +39,8 @@ const SEEN_COMPLETIONS_KEY = '@rememberly/seen_track_completions';
 
 /**
  * Home, as simple as it gets: the streak in the middle, then two cards —
- * the user's plans (tap one to open it) and the next reminder. Each card's
- * arrow opens its full tab. Melo lives in his corner at the bottom.
+ * Today (each goal's daily habits, ticked right here) and the next reminder.
+ * Each card's arrow opens its full tab. Melo lives in his corner at the bottom.
  */
 export function DashboardScreen() {
   const navigation = useNavigation<Nav>();
@@ -112,11 +112,11 @@ export function DashboardScreen() {
           celebrate({
             icon: 'trophy',
             tone: c.is_perfect ? 'streak' : 'success',
-            eyebrow: 'Plan finished',
+            eyebrow: 'Goal reached',
             title: c.track_name,
             subtitle: c.is_perfect
-              ? `${c.duration_days} days, every task done. Amazing!`
-              : `You did ${Math.round((100 * c.completed_total) / c.required_total)}% of your tasks.`,
+              ? `${c.duration_days} days, every habit done. Amazing!`
+              : `You did ${Math.round((100 * c.completed_total) / c.required_total)}% of your daily habits.`,
             stats: c.bonus_points ? [{ label: 'Bonus', value: `+${c.bonus_points}` }] : undefined,
           });
         }
@@ -147,10 +147,10 @@ export function DashboardScreen() {
 
   const { streak } = data;
   const nextReminder = data.upcoming_reminders[0];
-  const plans = (tracks.data ?? []).filter(tr => tr.status === 'ACTIVE' || tr.status === 'UPCOMING');
-  // At most six tiles keep Home on one screen; the last one opens the rest.
-  const shown = plans.length > MAX_TILES ? plans.slice(0, MAX_TILES - 1) : plans;
-  const hidden = plans.length - shown.length;
+  const goals = (tracks.data ?? []).filter(tr => tr.status === 'ACTIVE' || tr.status === 'UPCOMING');
+  const agenda = data.agenda;
+  // A running goal with no habits yet: point straight at adding them.
+  const empty = goals.find(tr => tr.status === 'ACTIVE' && tr.action_count === 0);
 
   return (
     <Screen onRefresh={refetch} refreshing={isFetching && !isLoading} scrollRef={scroller}>
@@ -170,21 +170,29 @@ export function DashboardScreen() {
       </FadeIn>
 
       <FadeIn index={1}>
-        <HomeCard icon="target" title="My plans" meta={plans.length ? `${plans.length} / 10` : undefined} onOpen={() => navigation.navigate('RoutinesTab')}>
-          <View style={styles.tiles}>
-            {shown.map(tr => (
-              <PlanTile
-                key={tr.id}
-                name={tr.name}
-                required={tr.today_required}
-                completed={tr.today_completed}
-                upcoming={tr.status === 'UPCOMING'}
-                onPress={() => navigation.navigate('TrackDetail', { trackId: tr.id })}
-              />
-            ))}
-            {hidden > 0 ? <MoreTile count={hidden} onPress={() => navigation.navigate('RoutinesTab')} /> : null}
-            {!plans.length ? <MoreTile label="Create your first plan" onPress={() => navigation.navigate('TrackEditor')} add /> : null}
-          </View>
+        <HomeCard
+          icon="target"
+          title="Today"
+          meta={agenda.required ? `${Math.min(agenda.completed, agenda.required)} of ${agenda.required} done` : undefined}
+          onOpen={() => navigation.navigate('RoutinesTab')}
+        >
+          {agenda.groups.length ? (
+            <TodayGoals
+              groups={agenda.groups}
+              onOpenGoal={trackId => navigation.navigate('TrackDetail', { trackId })}
+              onSeeAll={() => navigation.navigate('RoutinesTab')}
+            />
+          ) : (
+            <View style={styles.tiles}>
+              {empty ? (
+                <MoreTile label={`Add daily habits to “${empty.name}”`} onPress={() => navigation.navigate('TrackDetail', { trackId: empty.id })} add />
+              ) : goals.length ? (
+                <Text style={[t.caption, styles.nothing]}>Nothing to do today.</Text>
+              ) : (
+                <MoreTile label="Create your first goal" onPress={() => navigation.navigate('TrackEditor')} add />
+              )}
+            </View>
+          )}
         </HomeCard>
       </FadeIn>
 
@@ -216,8 +224,6 @@ export function DashboardScreen() {
     </Screen>
   );
 }
-
-const MAX_TILES = 6;
 
 /** The streak card: today's points, the animated flame with the total, the best; then the wallet hint (while rewards are on). */
 function StreakHero({
@@ -276,7 +282,7 @@ function Stat({ label, value }: { label: string; value: string }) {
 
 /**
  * A living flame: it flickers and sways, its glow breathes, and embers drift
- * up from it. Brighter once a plan is finished today.
+ * up from it. Brighter once a goal is done for today.
  */
 function Flame({ lit }: { lit: boolean }) {
   const flicker = useLoop(700);
@@ -361,52 +367,6 @@ function HomeCard({
       </Pressable>
       {children}
     </Card>
-  );
-}
-
-/** One plan as a small tile: name, today's progress bar and count. Tap to open. */
-function PlanTile({
-  name,
-  required,
-  completed,
-  upcoming,
-  onPress,
-}: {
-  name: string;
-  required: number;
-  completed: number;
-  upcoming: boolean;
-  onPress: () => void;
-}) {
-  const done = required > 0 && completed >= required;
-  const color = categoryColor(name);
-  return (
-    <Pressable
-      onPress={onPress}
-      style={({ pressed }) => [styles.tile, done && styles.tileDone, pressed && styles.pressed]}
-      accessibilityRole="button"
-      accessibilityLabel={`${name}. ${upcoming ? 'Starts soon' : required ? `${Math.min(completed, required)} of ${required} done` : 'Nothing due today'}`}
-    >
-      <View style={styles.tileHead}>
-        <View style={[styles.tileDot, { backgroundColor: done ? colors.success : color }]} />
-        <Text style={styles.tileName} numberOfLines={1}>
-          {name}
-        </Text>
-      </View>
-      {upcoming || !required ? (
-        <Text style={styles.tileMeta}>{upcoming ? 'Starts soon' : 'Nothing today'}</Text>
-      ) : (
-        <>
-          <ProgressBar
-            progress={Math.min(completed / required, 1)}
-            height={4}
-            colorsPair={done ? gradients.success : [withAlpha(color, 0.7), color]}
-            style={styles.tileBar}
-          />
-          <Text style={[styles.tileMeta, done && { color: colors.success }]}>{done ? 'Done ✓' : `${completed}/${required} tasks`}</Text>
-        </>
-      )}
-    </Pressable>
   );
 }
 
@@ -563,32 +523,6 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.border,
   },
-  tileDone: {
-    borderColor: withAlpha(colors.success, 0.45),
-  },
-  tileHead: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  tileDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 4,
-  },
-  tileName: {
-    ...t.bodyStrong,
-    fontSize: 14,
-    flex: 1,
-  },
-  tileBar: {
-    marginTop: spacing.sm,
-  },
-  tileMeta: {
-    ...t.caption,
-    fontSize: 12,
-    marginTop: 4,
-  },
   moreTile: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -603,6 +537,10 @@ const styles = StyleSheet.create({
     fontSize: 13.5,
     color: colors.gold,
     flex: 1,
+  },
+  nothing: {
+    paddingHorizontal: spacing.xs,
+    paddingBottom: spacing.xs,
   },
   reminder: {
     flexDirection: 'row',

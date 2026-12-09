@@ -47,7 +47,7 @@ export function RegisterScreen() {
   return (
     <AuthLayout
       title="Start your streak"
-      subtitle="Plan small actions, confirm them honestly, and watch consistency compound."
+      subtitle="Set a goal, tick small daily habits, and watch your streak grow."
       back
       footer={
         <Pressable onPress={() => navigation.navigate('Login')} accessibilityRole="link">

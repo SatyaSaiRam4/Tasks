@@ -9,15 +9,15 @@ export function satyaMessage(d: Dashboard): string {
   const { streak, total_tracks } = d;
   const today = streak.today;
   const left = today.remaining;
-  const tasks = (n: number) => `${n} ${n === 1 ? 'task' : 'tasks'}`;
+  const tasks = (n: number) => `${n} ${n === 1 ? 'habit' : 'habits'}`;
 
-  if (total_tracks === 0) return 'Create your first plan to get started.';
+  if (total_tracks === 0) return 'Set your first goal to get started.';
   if (today.required === 0) return 'Nothing to tick today. Enjoy your day.';
   if (today.secured) {
     return streak.current_streak > 1 ? `All done today. Your streak is ${streak.current_streak}!` : 'All done today. Great start!';
   }
-  if (streak.at_risk) return `${tasks(left)} left. Finish your plans to grow your streak.`;
-  if (left === 1) return 'Just 1 task left today.';
+  if (streak.at_risk) return `${tasks(left)} left. Finish them to grow your streak.`;
+  if (left === 1) return 'Just 1 habit left today.';
   if (streak.current_streak === 0 && streak.total_failed_days > 0 && today.completed === 0) {
     return 'New day, fresh start. You’ve got this.';
   }
@@ -46,7 +46,7 @@ const SHY_LINES = [
   'S-stop it… I’m not blushing!',
   'Hehe… okay, one more.',
   'You’re making my hat fall off!',
-  'I like you too. Now go finish a task!',
+  'I like you too. Now go tick a habit!',
 ];
 
 export function shyLine(taps: number): string {
