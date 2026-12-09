@@ -25,7 +25,7 @@ import { useListTracksQuery, type Track } from '../../routines/routinesApi';
 import { categoryColor } from '../../routines/components';
 import { BadgeStrip, useBadges } from '../../streaks/Tiers';
 import { hasQueuedForHome, subscribeHomeQueue, takeQueuedForHome } from '../../streaks/homeQueue';
-import { MeloCorner } from '../../satya/MeloCorner';
+import { MeloCorner, NewsCorner } from '../../satya/MeloCorner';
 import { meloMood, satyaMessage } from '../../satya/messages';
 import { useAppSelector } from '../../../app/hooks';
 import { selectIsNewUser } from '../../auth/authSlice';
@@ -208,7 +208,11 @@ export function DashboardScreen() {
       {/* Melo's corner: he lives at the bottom of Home (off in Settings → Melo on Home). */}
       {meloOnHome && !firstTour ? (
         <FadeIn index={3}>
-          <MeloCorner tip={satyaMessage(data)} mood={meloMood(data)} />
+          <MeloCorner tip={satyaMessage(data)} mood={meloMood(data)} onNews={() => navigation.navigate('News')} />
+        </FadeIn>
+      ) : !firstTour ? (
+        <FadeIn index={3}>
+          <NewsCorner onNews={() => navigation.navigate('News')} />
         </FadeIn>
       ) : null}
     </Screen>

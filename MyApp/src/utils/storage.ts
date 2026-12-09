@@ -108,3 +108,5 @@ export async function clearSession(): Promise<void> {
 /** The chosen accent name; read at startup before any styles are created. */
 export const ACCENT_STORAGE_KEY = '@rememberly/accent';
 export const THEME_STORAGE_KEY = '@rememberly/theme';
+/** Which news the News screen shows: "te", "en" or "all". */
+export const NEWS_LANG_STORAGE_KEY = '@rememberly/news-lang';

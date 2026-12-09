@@ -76,6 +76,7 @@ Memo helps you remember what matters, and keep going.
 
 ✨ AND MORE
 • Melo, a friendly guide who shows you around and cheers you on
+• Today's news in Telugu and English, with links to the publishers' own sites
 • Today's weather on your Home screen (optional, approximate location only)
 • Home-screen widgets with your streak
 • Find friends by User ID and see their streak (only if they turn on their public profile; report or block anyone)
@@ -271,6 +272,8 @@ What's new:
 • Repeating reminders: every day, week, month or year (birthdays, bills, subscriptions)
 • "Plans" are now Goals, and "tasks" are Daily habits
 • A fresh look for your goals on Home
+• Today's news in Telugu and English: tap 📰 in Melo's corner
+• Looks right on small phones and with large text
 </en-GB>
 ```
 First release (2.1) notes, for reference: Welcome to Memo! • Reminders that can ring like an alarm • Reminders on WhatsApp, to a number that agreed • Goals with small daily habits • Streaks and badges to keep you going • A private Vault locked with your PIN • Report or block any public profile

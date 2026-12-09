@@ -56,6 +56,7 @@ import { TrackDetailScreen } from '../modules/routines/screens/TrackDetailScreen
 import { TrackEditorScreen } from '../modules/routines/screens/TrackEditorScreen';
 import { ConsistencyScreen } from '../modules/streaks/screens/ConsistencyScreen';
 import { AchievementsScreen } from '../modules/streaks/screens/AchievementsScreen';
+import { NewsScreen } from '../modules/news/screens/NewsScreen';
 import { RemindersScreen } from '../modules/reminders/screens/RemindersScreen';
 import { ReminderEditorScreen } from '../modules/reminders/screens/ReminderEditorScreen';
 import { VaultScreen } from '../modules/vault/screens/VaultScreen';
@@ -95,6 +96,7 @@ export type RootStackParamList = {
   TrackEditor: { trackId?: string } | undefined;
   Consistency: undefined;
   Achievements: undefined;
+  News: undefined;
   ReminderEditor: { reminderId?: string; date?: string } | undefined;
   VaultEntry: { entryId?: string; folder?: string } | undefined;
   Discover: undefined;
@@ -412,6 +414,7 @@ export function RootNavigator() {
           <RootStack.Screen name="TrackEditor" component={TrackEditorScreen} options={{ animation: 'slide_from_bottom' }} />
           <RootStack.Screen name="Consistency" component={ConsistencyScreen} options={{ animation: 'slide_from_left' }} />
           <RootStack.Screen name="Achievements" component={AchievementsScreen} options={{ animation: 'slide_from_right' }} />
+          <RootStack.Screen name="News" component={NewsScreen} options={{ animation: 'slide_from_right' }} />
           <RootStack.Screen name="ReminderEditor" component={ReminderEditorScreen} options={{ animation: 'slide_from_bottom' }} />
           <RootStack.Screen name="VaultEntry" component={VaultEntryScreen} options={{ animation: 'slide_from_bottom' }} />
           <RootStack.Screen name="Discover" component={DiscoverScreen} options={{ animation: 'slide_from_right' }} />
