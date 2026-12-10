@@ -57,7 +57,7 @@ export function VaultEntryScreen() {
   const [audioRemoved, setAudioRemoved] = useState(false);
 
   const [title, setTitle] = useState('');
-  const [content, setContent] = useState('');
+  const [content, setContent] = useState(params?.text ?? '');
   const [confirm, setConfirm] = useState<'delete' | 'erase' | null>(null);
   const [error, setError] = useState<string | null>(null);
 

@@ -1,9 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Animated, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import Toast from '@ant-design/react-native/lib/toast';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { brand, colors, font, radius, spacing, type as t } from '../../theme';
@@ -12,16 +11,13 @@ import { Button } from '../../components/Button';
 import { Segmented, IconButton } from '../../components/Controls';
 import { Icon } from '../../components/Icon';
 import { useMotion } from '../../hooks/useMotion';
-import { formatDateTime } from '../../utils/date';
-import { getErrorMessage } from '../../utils/apiError';
-import { scheduleReminder } from '../../notifications';
-import { useCreateReminderMutation } from '../reminders/remindersApi';
-import { repeatLabel } from '../reminders/repeat';
-import { useCreateActionMutation, useCreateTrackMutation, useListTracksQuery } from '../routines/routinesApi';
+import { useAppSelector } from '../../app/hooks';
+import { selectVaultUnlocked } from '../vault/vaultSlice';
+import { useListTracksQuery } from '../routines/routinesApi';
 import type { RootStackParamList } from '../../navigation/RootNavigator';
 import { useParseSpeechMutation, type AssistantDraft } from './assistantApi';
-import { voice, voiceErrorText, type VoiceLang } from './voice';
-import { findGoal, openScreen } from './assistantNav';
+import { voice, voiceErrorText, type VoiceEvent, type VoiceLang } from './voice';
+import { openDraft, quickNavigate } from './assistantNav';
 import { wakeSupported } from './wake';
 import { useWakeSetting } from './wakeSetting';
 
@@ -32,72 +28,82 @@ const LANGS: { value: VoiceLang; label: string }[] = [
   { value: 'te', label: 'తెలుగు' },
 ];
 
-type Phase = 'idle' | 'listening' | 'thinking' | 'confirm' | 'saving' | 'done';
+type Phase = 'idle' | 'listening' | 'thinking';
 
 const COPY = {
   en: {
-    hello: 'Hi! Tap the mic and tell me a goal, a reminder, or where to go.',
-    examples: ['Remind me to call Amma tomorrow at 7 pm', 'New goal: get fit in 30 days, walk every day', 'Open change password'],
-    yes: 'Yes?',
+    hello: 'Hi! Tap the mic and tell me what you need.',
+    examples: ['Remind me to call Amma tomorrow at 7 pm', 'Write a note: buy milk and eggs', 'Change my password'],
+    yes: 'Yes? I’m listening…',
+    listening: 'I’m listening…',
+    thinking: 'Let me think…',
+    parseFailed: 'I couldn’t understand that just now. Try again?',
+    filled: { reminder: 'Here’s your reminder. Check it and tap Save.', goal: 'Here’s your goal. Check it and tap Create.' },
     noGoal: 'I couldn’t find that goal, so here are all your goals.',
     wakeAsk: 'Want to wake me by saying “Hey Melo”?',
     wakeNote: 'I listen on your phone only, while Memo is open. Nothing is recorded.',
     wakeOn: 'Yay! Say “Hey Melo” anytime Memo is open.',
     wakeOff: 'Okay! Tap my mic when you need me.',
-    listening: 'I’m listening…',
-    thinking: 'Let me think…',
-    parseFailed: 'I couldn’t understand that just now. Try again?',
-    added: { reminder: 'Done! Your reminder is set.', goal: 'Done! Your goal is ready.' },
   },
   te: {
-    hello: 'హాయ్! మైక్ నొక్కి మీ గోల్, రిమైండర్ లేదా ఏ స్క్రీన్ తెరవాలో చెప్పండి.',
-    examples: ['రేపు సాయంత్రం 7 కి అమ్మకి కాల్ చేయమని గుర్తు చెయ్యి', 'కొత్త గోల్: 30 రోజుల్లో ఫిట్‌గా ఉండాలి, రోజూ వాకింగ్', 'సెట్టింగ్స్ తెరువు'],
-    yes: 'చెప్పండి?',
+    hello: 'హాయ్! మైక్ నొక్కి మీకు ఏం కావాలో చెప్పండి.',
+    examples: ['రేపు సాయంత్రం 7 కి అమ్మకి కాల్ చేయమని గుర్తు చెయ్యి', 'నోట్ రాయి: పాలు, గుడ్లు కొనాలి', 'పాస్‌వర్డ్ మార్చాలి'],
+    yes: 'చెప్పండి, వింటున్నాను…',
+    listening: 'వింటున్నాను…',
+    thinking: 'ఆలోచిస్తున్నాను…',
+    parseFailed: 'ఇప్పుడు అర్థం కాలేదు. మళ్ళీ ప్రయత్నించండి.',
+    filled: { reminder: 'మీ రిమైండర్ రెడీ. చూసి Save నొక్కండి.', goal: 'మీ గోల్ రెడీ. చూసి Create నొక్కండి.' },
     noGoal: 'ఆ గోల్ దొరకలేదు, మీ గోల్స్ అన్నీ చూపిస్తున్నాను.',
     wakeAsk: '“Hey Melo” అని పిలిస్తే రావాలా?',
     wakeNote: 'మెమో తెరిచి ఉన్నప్పుడు మాత్రమే, మీ ఫోన్‌లోనే వింటాను. ఏదీ రికార్డ్ కాదు.',
     wakeOn: 'సరే! మెమో తెరిచి ఉన్నప్పుడు “Hey Melo” అని పిలవండి.',
     wakeOff: 'సరే! అవసరమైతే నా మైక్ నొక్కండి.',
-    listening: 'వింటున్నాను…',
-    thinking: 'ఆలోచిస్తున్నాను…',
-    parseFailed: 'ఇప్పుడు అర్థం కాలేదు. మళ్ళీ ప్రయత్నించండి.',
-    added: { reminder: 'అయిపోయింది! రిమైండర్ సెట్ చేశాను.', goal: 'అయిపోయింది! మీ గోల్ రెడీ.' },
   },
 };
 
+/** Listening errors worth one quiet retry when Melo was called by voice. */
+const RETRY: Extract<VoiceEvent, { type: 'error' }>['code'][] = ['no-speech', 'no-match', 'busy'];
+
 /**
- * Talk to Melo: say a goal or a reminder and Melo sets it up, or ask for a
- * place in the app ("change my password") and he opens it (risky ones like
- * delete account only open; the user confirms there). Opened by the floating
- * mic or by saying "Hey Melo" (then he starts listening by himself). He leans in
- * with a hand to his ear while you talk (and nods along as you speak),
- * thinks, then says back what he understood and shows it. Nothing is saved
- * until you tap "Add it". Speech is turned into text by the phone; the text
- * is understood on Memo's server (assistant/parse).
+ * Talk to Melo: say what you need and Melo opens it. Reminders, goals,
+ * habits and notes open their editor already filled in with what was said
+ * (nothing is saved until the user taps Save there); any other place in
+ * the app just opens ("change my password"). Risky ones like delete
+ * account only open; the user confirms there. Opened by the floating mic or
+ * by saying "Hey Melo"; then he starts listening at once, hands-free.
+ *
+ * Fast on purpose: plain "open X" asks are matched on the phone (no server
+ * call), listening starts before Melo's 3D page has loaded (the page loads
+ * after the screen has slid in), and his spoken answer keeps playing over
+ * the screen he opens instead of holding it back.
  */
 export function TalkToMeloScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const autoStart = useRoute<RouteProp<RootStackParamList, 'TalkToMelo'>>().params?.autoStart ?? false;
   const [wakeSetting, setWakeSetting] = useWakeSetting();
   const tracks = useListTracksQuery();
-  const tracksRef = useRef(tracks.data);
-  tracksRef.current = tracks.data;
+  const goalsRef = useRef(tracks.data);
+  goalsRef.current = tracks.data;
+  const vaultUnlocked = useAppSelector(selectVaultUnlocked);
+  const vaultRef = useRef(vaultUnlocked);
+  vaultRef.current = vaultUnlocked;
   const { system: reduced } = useMotion();
   const [lang, setLang] = useState<VoiceLang>('en');
   const [phase, setPhase] = useState<Phase>('idle');
   const [heard, setHeard] = useState('');
-  const [message, setMessage] = useState(COPY.en.hello);
-  const [draft, setDraft] = useState<AssistantDraft | null>(null);
-  const [saved, setSaved] = useState<{ kind: 'reminder' | 'goal'; id: string } | null>(null);
+  const [message, setMessage] = useState(autoStart ? COPY.en.yes : COPY.en.hello);
   const [ready, setReady] = useState(false);
+  const [showMelo, setShowMelo] = useState(false);
   const web = useRef<React.ComponentRef<typeof WebView>>(null);
   const phaseRef = useRef<Phase>('idle');
   const langRef = useRef<VoiceLang>('en');
   const lastLevel = useRef(0);
+  // Called by voice: no taps needed, so a missed word gets one quiet retry.
+  const handsFree = useRef(autoStart);
+  const retries = useRef(0);
+  // Leaving for the screen Melo opened: his answer keeps playing.
+  const leaving = useRef(false);
   const [parse] = useParseSpeechMutation();
-  const [createReminder] = useCreateReminderMutation();
-  const [createTrack] = useCreateTrackMutation();
-  const [createAction] = useCreateActionMutation();
   const pulse = useRef(new Animated.Value(0)).current;
   const copy = COPY[lang];
 
@@ -118,13 +124,25 @@ export function TalkToMeloScreen() {
     [melo],
   );
 
+  // Melo's 3D page is heavy: load it once the screen has finished sliding in.
+  useEffect(() => {
+    const show = () => setShowMelo(true);
+    const unsub = navigation.addListener('transitionEnd', show);
+    const timer = setTimeout(show, 450);
+    return () => {
+      unsub();
+      clearTimeout(timer);
+    };
+  }, [navigation]);
+
   useEffect(() => {
     AsyncStorage.getItem(LANG_KEY)
       .then(v => {
         if (v === 'te' || v === 'en') {
           setLang(v);
           langRef.current = v;
-          setMessage(COPY[v].hello);
+          if (phaseRef.current === 'idle') setMessage(COPY[v].hello);
+          else if (phaseRef.current === 'listening') setMessage(COPY[v].yes);
         }
       })
       .catch(() => undefined);
@@ -137,36 +155,67 @@ export function TalkToMeloScreen() {
     if (phaseRef.current === 'idle') setMessage(COPY[next].hello);
   };
 
+  const startListening = useCallback(
+    async (quiet = false) => {
+      if (phaseRef.current === 'listening') {
+        voice.stop();
+        return;
+      }
+      if (!voice.supported || !(await voice.isAvailable())) {
+        say(voiceErrorText('unavailable', langRef.current));
+        return;
+      }
+      if (!(await voice.askMic())) {
+        say(voiceErrorText('permission', langRef.current));
+        return;
+      }
+      voice.stopSpeaking();
+      melo('window.melo.setTalking(false); window.melo.setListening(true);');
+      setHeard('');
+      if (!quiet) setMessage(COPY[langRef.current].listening);
+      go('listening');
+      voice.start(langRef.current);
+    },
+    [melo, say],
+  );
+
+  /** Acts on what Melo understood: opens the screen (filled in), or asks again. */
+  const act = useCallback(
+    async (result: AssistantDraft) => {
+      if (result.intent === 'unknown' || (result.intent === 'navigate' && !result.navigate)) {
+        go('idle');
+        await say(result.reply);
+        if (handsFree.current && retries.current < 1) {
+          retries.current += 1;
+          startListening(true);
+        }
+        return;
+      }
+      leaving.current = true;
+      const outcome = openDraft(navigation, result, { goals: goalsRef.current ?? [], vaultUnlocked: vaultRef.current });
+      const l = langRef.current;
+      const reply = outcome === 'no-goal' ? COPY[l].noGoal : result.intent === 'reminder' ? COPY[l].filled.reminder : result.intent === 'goal' ? COPY[l].filled.goal : result.reply;
+      voice.speak(reply, l);
+    },
+    [navigation, say, startListening],
+  );
+
   const understand = useCallback(
     async (text: string) => {
+      // Plain "open X": no server round trip.
+      const quick = quickNavigate(text, langRef.current);
+      if (quick) return act(quick);
       go('thinking');
       setMessage(COPY[langRef.current].thinking);
       melo("window.satya.now('think');");
       try {
-        const result = await parse({ text, lang: langRef.current }).unwrap();
-        if (result.intent === 'navigate' && result.navigate) {
-          const { screen, query } = result.navigate;
-          const goal = screen === 'goal' && query ? findGoal(tracksRef.current ?? [], query) : null;
-          setDraft(null);
-          go('idle');
-          await say(screen === 'goal' && !goal ? COPY[langRef.current].noGoal : result.reply);
-          openScreen(navigation, screen, goal);
-          return;
-        }
-        if (result.intent === 'unknown') {
-          setDraft(null);
-          go('idle');
-        } else {
-          setDraft(result);
-          go('confirm');
-        }
-        await say(result.reply);
+        await act(await parse({ text, lang: langRef.current }).unwrap());
       } catch {
         go('idle');
         await say(COPY[langRef.current].parseFailed);
       }
     },
-    [melo, navigation, parse, say],
+    [act, melo, parse, say],
   );
 
   // What the phone hears.
@@ -187,8 +236,13 @@ export function TalkToMeloScreen() {
           understand(event.text);
         } else if (event.type === 'error') {
           melo('window.melo.setListening(false);');
-          if (phaseRef.current === 'listening') {
-            go('idle');
+          if (phaseRef.current !== 'listening') return;
+          go('idle');
+          if (handsFree.current && retries.current < 2 && RETRY.includes(event.code)) {
+            // Called by voice, so try again rather than waiting for a tap.
+            retries.current += 1;
+            setTimeout(() => startListening(true), event.code === 'busy' ? 300 : 0);
+          } else {
             say(voiceErrorText(event.code, langRef.current));
           }
         } else if (event.type === 'end' && phaseRef.current === 'listening') {
@@ -196,17 +250,25 @@ export function TalkToMeloScreen() {
           go('idle');
         }
       }),
-    [melo, say, understand],
+    [melo, say, startListening, understand],
   );
 
-  // Never leave the microphone or his voice on after leaving.
+  // Never leave the microphone on after leaving (his answer may finish over the next screen).
   useEffect(
     () => () => {
       voice.cancel();
-      voice.stopSpeaking();
+      if (!leaving.current) voice.stopSpeaking();
     },
     [],
   );
+
+  // Called with "Hey Melo": listen straight away, no tap needed.
+  const woke = useRef(false);
+  useEffect(() => {
+    if (!autoStart || woke.current) return;
+    woke.current = true;
+    startListening(true);
+  }, [autoStart, startListening]);
 
   // The mic button breathes while he listens.
   useEffect(() => {
@@ -224,42 +286,12 @@ export function TalkToMeloScreen() {
     return () => loop.stop();
   }, [phase, reduced, pulse]);
 
-  const startListening = useCallback(async () => {
-    if (phaseRef.current === 'listening') {
-      voice.stop();
-      return;
-    }
-    if (!voice.supported || !(await voice.isAvailable())) {
-      say(voiceErrorText('unavailable', langRef.current));
-      return;
-    }
-    if (!(await voice.askMic())) {
-      say(voiceErrorText('permission', langRef.current));
-      return;
-    }
-    voice.stopSpeaking();
-    melo('window.melo.setTalking(false); window.melo.setListening(true);');
-    setHeard('');
-    setDraft(null);
-    setSaved(null);
-    setMessage(COPY[langRef.current].listening);
-    go('listening');
-    voice.start(langRef.current);
-  }, [melo, say]);
+  const tapMic = () => {
+    retries.current = 0;
+    startListening();
+  };
 
-  // Called with "Hey Melo": he answers and listens straight away.
-  const woke = useRef(false);
-  useEffect(() => {
-    if (!autoStart || woke.current) return;
-    woke.current = true;
-    const timer = setTimeout(async () => {
-      await say(COPY[langRef.current].yes);
-      startListening();
-    }, 400);
-    return () => clearTimeout(timer);
-  }, [autoStart, say, startListening]);
-
-  const askWake = wakeSupported && wakeSetting === 'unset';
+  const askWake = wakeSupported && wakeSetting === 'unset' && !autoStart;
   const answerWake = async (yes: boolean) => {
     if (yes && !(await voice.askMic())) {
       say(voiceErrorText('permission', langRef.current));
@@ -269,39 +301,8 @@ export function TalkToMeloScreen() {
     say(COPY[langRef.current][yes ? 'wakeOn' : 'wakeOff']);
   };
 
-  const add = async () => {
-    if (!draft) return;
-    go('saving');
-    try {
-      if (draft.intent === 'reminder' && draft.reminder) {
-        const r = await createReminder({ title: draft.reminder.title, remind_at: draft.reminder.remind_at, repeat: draft.reminder.repeat }).unwrap();
-        if (new Date(r.remind_at).getTime() > Date.now()) await scheduleReminder(r).catch(() => undefined);
-        setSaved({ kind: 'reminder', id: r.id });
-      } else if (draft.intent === 'goal' && draft.goal) {
-        const g = draft.goal;
-        const track = await createTrack({ name: g.title, start_date: g.start_date, end_date: g.end_date }).unwrap();
-        for (const habit of g.habits) {
-          await createAction({ trackId: track.id, title: habit, repeat_type: 'DAILY', end_date: g.end_date }).unwrap();
-        }
-        setSaved({ kind: 'goal', id: track.id });
-      }
-      go('done');
-      melo("window.satya.now('cheer');");
-      say(COPY[langRef.current].added[draft.intent === 'goal' ? 'goal' : 'reminder']);
-    } catch (err) {
-      go('confirm');
-      Toast.fail(getErrorMessage(err, 'Could not save it. Try again.'), 2);
-    }
-  };
-
-  const openSaved = () => {
-    if (!saved) return;
-    if (saved.kind === 'goal') navigation.replace('TrackDetail', { trackId: saved.id });
-    else navigation.replace('ReminderEditor', { reminderId: saved.id });
-  };
-
   const listening = phase === 'listening';
-  const busy = phase === 'thinking' || phase === 'saving';
+  const busy = phase === 'thinking';
 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
@@ -321,25 +322,30 @@ export function TalkToMeloScreen() {
           <View style={styles.tail} />
         </View>
         <View style={styles.meloBox}>
-          <WebView
-            ref={web}
-            source={{ uri: `${MODEL_PAGE}?motion=${reduced ? 'reduced' : 'full'}&intro=short&gesture=wave` }}
-            style={[styles.web, !ready && styles.hidden]}
-            containerStyle={styles.web}
-            originWhitelist={['file://*']}
-            allowFileAccess
-            allowFileAccessFromFileURLs
-            javaScriptEnabled
-            scrollEnabled={false}
-            overScrollMode="never"
-            androidLayerType="hardware"
-            setSupportMultipleWindows={false}
-            onShouldStartLoadWithRequest={req => req.url.startsWith('file:///android_asset/')}
-            onMessage={e => {
-              if (e.nativeEvent.data === 'loaded') setReady(true);
-            }}
-            pointerEvents="none"
-          />
+          {showMelo ? (
+            <WebView
+              ref={web}
+              source={{ uri: `${MODEL_PAGE}?motion=${reduced ? 'reduced' : 'full'}&intro=short&gesture=wave` }}
+              style={[styles.web, !ready && styles.hidden]}
+              containerStyle={styles.web}
+              originWhitelist={['file://*']}
+              allowFileAccess
+              allowFileAccessFromFileURLs
+              javaScriptEnabled
+              scrollEnabled={false}
+              overScrollMode="never"
+              androidLayerType="hardware"
+              setSupportMultipleWindows={false}
+              onShouldStartLoadWithRequest={req => req.url.startsWith('file:///android_asset/')}
+              onMessage={e => {
+                if (e.nativeEvent.data !== 'loaded') return;
+                setReady(true);
+                // Listening may have started before he loaded.
+                if (phaseRef.current === 'listening') melo('window.melo.setListening(true);');
+              }}
+              pointerEvents="none"
+            />
+          ) : null}
         </View>
       </View>
 
@@ -350,9 +356,7 @@ export function TalkToMeloScreen() {
           </Text>
         ) : null}
 
-        {(phase === 'confirm' || phase === 'saving') && draft ? (
-          <DraftCard draft={draft} />
-        ) : phase === 'idle' && askWake ? (
+        {phase === 'idle' && askWake ? (
           <View style={styles.card}>
             <View style={styles.cardHead}>
               <Icon name="mic" size={16} color={colors.gold} />
@@ -376,82 +380,27 @@ export function TalkToMeloScreen() {
           </View>
         ) : null}
 
-        {phase === 'confirm' || phase === 'saving' ? (
-          <View style={styles.actions}>
-            <Button label="Try again" variant="secondary" icon="mic" onPress={startListening} fullWidth={false} style={styles.flex} disabled={phase === 'saving'} />
-            <Button label="Add it" icon="check" onPress={add} loading={phase === 'saving'} fullWidth={false} style={styles.flex} />
-          </View>
-        ) : phase === 'done' ? (
-          <View style={styles.actions}>
-            <Button label="Open it" variant="secondary" onPress={openSaved} fullWidth={false} style={styles.flex} />
-            <Button label="Add another" icon="mic" onPress={startListening} fullWidth={false} style={styles.flex} />
-          </View>
-        ) : (
-          <View style={styles.micRow}>
-            <Animated.View
-              style={[
-                styles.micHalo,
-                { opacity: pulse.interpolate({ inputRange: [0, 1], outputRange: [0.25, 0.6] }), transform: [{ scale: pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.25] }) }] },
-              ]}
-            />
-            <Pressable
-              onPress={startListening}
-              disabled={busy}
-              style={({ pressed }) => [styles.mic, listening && styles.micOn, (pressed || busy) && styles.pressed]}
-              accessibilityRole="button"
-              accessibilityLabel={listening ? 'Stop listening' : 'Talk to Melo'}
-            >
-              <Icon name={listening ? 'check' : 'mic'} size={30} color={listening ? colors.onPrimary : brand.champagneLight} />
-            </Pressable>
-            <Text style={t.caption}>{busy ? copy.thinking : listening ? (lang === 'te' ? 'అయిపోతే నొక్కండి' : 'Tap when you’re done') : lang === 'te' ? 'మాట్లాడటానికి నొక్కండి' : 'Tap to talk'}</Text>
-          </View>
-        )}
+        <View style={styles.micRow}>
+          <Animated.View
+            style={[
+              styles.micHalo,
+              { opacity: pulse.interpolate({ inputRange: [0, 1], outputRange: [0.25, 0.6] }), transform: [{ scale: pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.25] }) }] },
+            ]}
+          />
+          <Pressable
+            onPress={tapMic}
+            disabled={busy}
+            style={({ pressed }) => [styles.mic, listening && styles.micOn, (pressed || busy) && styles.pressed]}
+            accessibilityRole="button"
+            accessibilityLabel={listening ? 'Stop listening' : 'Talk to Melo'}
+          >
+            <Icon name={listening ? 'check' : 'mic'} size={30} color={listening ? colors.onPrimary : brand.champagneLight} />
+          </Pressable>
+          <Text style={t.caption}>{busy ? copy.thinking : listening ? (lang === 'te' ? 'అయిపోతే నొక్కండి' : 'Tap when you’re done') : lang === 'te' ? 'మాట్లాడటానికి నొక్కండి' : 'Tap to talk'}</Text>
+        </View>
       </View>
     </SafeAreaView>
   );
-}
-
-/** What Melo understood, before anything is saved. */
-function DraftCard({ draft }: { draft: AssistantDraft }) {
-  if (draft.intent === 'reminder' && draft.reminder) {
-    const repeat = draft.reminder.repeat !== 'NONE' ? repeatLabel(draft.reminder.repeat) : null;
-    return (
-      <View style={styles.card}>
-        <View style={styles.cardHead}>
-          <Icon name="bell" size={16} color={colors.gold} />
-          <Text style={t.micro}>Reminder</Text>
-        </View>
-        <Text style={t.subtitle}>{draft.reminder.title}</Text>
-        <Text style={t.caption}>
-          {formatDateTime(draft.reminder.remind_at)}
-          {repeat ? ` · ${repeat}` : ''}
-        </Text>
-      </View>
-    );
-  }
-  if (draft.intent === 'goal' && draft.goal) {
-    return (
-      <View style={styles.card}>
-        <View style={styles.cardHead}>
-          <Icon name="target" size={16} color={colors.gold} />
-          <Text style={t.micro}>Goal · {draft.goal.days} days</Text>
-        </View>
-        <Text style={t.subtitle}>{draft.goal.title}</Text>
-        {draft.goal.habits.length ? (
-          <ScrollView style={styles.habits} nestedScrollEnabled>
-            {draft.goal.habits.map(h => (
-              <Text key={h} style={t.caption}>
-                • {h} <Text style={styles.daily}>daily</Text>
-              </Text>
-            ))}
-          </ScrollView>
-        ) : (
-          <Text style={t.caption}>Add daily habits to it next.</Text>
-        )}
-      </View>
-    );
-  }
-  return null;
 }
 
 const styles = StyleSheet.create({
@@ -557,13 +506,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.sm,
     marginBottom: 2,
-  },
-  habits: {
-    maxHeight: 110,
-    marginTop: 2,
-  },
-  daily: {
-    color: colors.textTertiary,
   },
   actions: {
     flexDirection: 'row',

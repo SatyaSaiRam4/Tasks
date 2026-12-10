@@ -9,8 +9,12 @@ export interface AssistantDraft {
   reminder: { title: string; remind_at: string; repeat: 'NONE' | 'DAILY' | 'WEEKLY' } | null;
   /** A goal is a track ({ name: title, start_date, end_date }); each habit becomes a daily task. */
   goal: { title: string; days: number; start_date: string; end_date: string; habits: string[] } | null;
-  /** A screen to open (risky ones like delete account only open; the user confirms there). query: words of a goal's name, for screen 'goal'. */
-  navigate: { screen: AssistantScreen; query: string | null } | null;
+  /**
+   * A screen to open (risky ones like delete account only open; the user
+   * confirms there). query: words of a goal's name (screens 'goal' and
+   * 'new_habit'). text: what to fill in (new reminder/goal/habit title, note text).
+   */
+  navigate: { screen: AssistantScreen; query: string | null; text?: string | null } | null;
   /** One short sentence Melo says back, in the user's language. */
   reply: string;
   source: 'ai' | 'rules';

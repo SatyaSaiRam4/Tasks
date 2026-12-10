@@ -1,5 +1,5 @@
 import { localNowIso } from '../src/modules/assistant/assistantApi';
-import { findGoal } from '../src/modules/assistant/assistantNav';
+import { findGoal, quickNavigate } from '../src/modules/assistant/assistantNav';
 
 describe('Talk to Melo', () => {
   it('sends the phone time with its UTC offset, which the server needs', () => {
@@ -27,5 +27,30 @@ describe('Talk to Melo', () => {
     expect(findGoal(goals, 'guitar')).toBeNull();
     expect(findGoal(goals, 'my goal')).toBeNull();
     expect(findGoal([], 'fitness')).toBeNull();
+  });
+
+  it('opens plain screen asks on the phone, without the server', () => {
+    const screen = (said: string) => quickNavigate(said, 'en')?.navigate?.screen ?? null;
+    expect(screen('Change my password')).toBe('change_password');
+    expect(screen('I want to change password')).toBe('change_password');
+    expect(screen('delete my account')).toBe('delete_account');
+    expect(screen('open settings')).toBe('settings');
+    expect(screen('log out')).toBe('settings');
+    expect(screen('show me the news')).toBe('news');
+    expect(screen('go to my streak')).toBe('streak');
+    expect(screen('my reminders')).toBe('reminders');
+    expect(quickNavigate('సెట్టింగ్స్ తెరువు', 'te')?.reply).toBe('సెట్టింగ్స్ తెరుస్తున్నాను.');
+  });
+
+  it('leaves anything to write down or schedule to the server', () => {
+    const quick = (said: string) => quickNavigate(said, 'en');
+    expect(quick('remind me to change my password tomorrow')).toBeNull();
+    expect(quick('news at 7 pm')).toBeNull();
+    expect(quick('set a reminder to read the news')).toBeNull();
+    expect(quick('write a note about my profile')).toBeNull();
+    expect(quick('add a habit to my fitness goal')).toBeNull();
+    expect(quick('open my fitness goal')).toBeNull();
+    expect(quick('call amma tomorrow at seven in the evening please now')).toBeNull();
+    expect(quick('hello')).toBeNull();
   });
 });

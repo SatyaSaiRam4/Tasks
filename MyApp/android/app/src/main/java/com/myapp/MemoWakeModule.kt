@@ -110,6 +110,7 @@ class MemoWakeModule(context: ReactApplicationContext) : ReactContextBaseJavaMod
       val recognizer = Recognizer(m, SAMPLE_RATE, GRAMMAR)
       val s = SpeechService(recognizer, SAMPLE_RATE)
       service = s
+      woke = false
       s.startListening(listener)
     } catch (e: Exception) {
       service = null
@@ -126,9 +127,11 @@ class MemoWakeModule(context: ReactApplicationContext) : ReactContextBaseJavaMod
   }
 
   private val listener = object : RecognitionListener {
-    override fun onPartialResult(hypothesis: String?) {}
-    override fun onResult(hypothesis: String?) = check(hypothesis)
-    override fun onFinalResult(hypothesis: String?) = check(hypothesis)
+    // Partial results fire while the name is still being said, so Melo answers
+    // straight away instead of waiting for the speaker to pause.
+    override fun onPartialResult(hypothesis: String?) = check(hypothesis, "partial")
+    override fun onResult(hypothesis: String?) = check(hypothesis, "text")
+    override fun onFinalResult(hypothesis: String?) = check(hypothesis, "text")
     override fun onError(exception: Exception?) {
       main.post {
         halt()
@@ -138,13 +141,16 @@ class MemoWakeModule(context: ReactApplicationContext) : ReactContextBaseJavaMod
     override fun onTimeout() {}
   }
 
-  private fun check(hypothesis: String?) {
+  @Volatile private var woke = false
+
+  private fun check(hypothesis: String?, field: String) {
     val text = try {
-      JSONObject(hypothesis ?: "{}").optString("text")
+      JSONObject(hypothesis ?: "{}").optString(field)
     } catch (e: Exception) {
       ""
     }
-    if (text.split(' ').any { it in NAMES }) {
+    if (!woke && text.split(' ').any { it in NAMES }) {
+      woke = true
       main.post {
         // Melo answers once; the app starts listening again when it's back on the tabs.
         wanted = false

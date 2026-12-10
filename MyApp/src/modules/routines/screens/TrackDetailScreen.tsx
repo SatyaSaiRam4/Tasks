@@ -47,7 +47,7 @@ const MAX_TASKS = 15;
  */
 export function TrackDetailScreen() {
   const navigation = useNavigation<Nav>();
-  const { trackId, created } = useRoute<RouteProp<RootStackParamList, 'TrackDetail'>>().params;
+  const { trackId, created, habit } = useRoute<RouteProp<RootStackParamList, 'TrackDetail'>>().params;
   const track = useGetTrackQuery(trackId);
   const tracks = useListTracksQuery();
   const grid = useTrackGridQuery(trackId);
@@ -59,8 +59,8 @@ export function TrackDetailScreen() {
   const [deletePlan, { isLoading: deletingPlan }] = useDeleteTrackMutation();
 
   // One sheet for both adding and editing a habit.
-  const [sheet, setSheet] = useState<{ mode: 'new' } | { mode: 'edit'; row: Row } | null>(created ? { mode: 'new' } : null);
-  const [taskName, setTaskName] = useState('');
+  const [sheet, setSheet] = useState<{ mode: 'new' } | { mode: 'edit'; row: Row } | null>(created || habit ? { mode: 'new' } : null);
+  const [taskName, setTaskName] = useState(habit ?? '');
   const [taskUntil, setTaskUntil] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
