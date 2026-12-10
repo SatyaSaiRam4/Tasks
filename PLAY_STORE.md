@@ -228,6 +228,8 @@ Why each answer:
   - **Gemini's free tier lets Google use submitted content to improve its products** (human review possible), so Google is *not* acting only as Memo's service provider: declare **Other user-generated content → Shared: Yes**, purpose App functionality, optional, and **Ephemeral: No** (Google may keep it).
   - **[MANUAL]** If you move Gemini to a paid (billing-enabled) key, Google stops using the content for its products; then it's a service provider and this can go back to Shared: No.
   - No new Audio row: no voice recording leaves the phone (the existing Audio row is for Vault voice notes).
+  - **"Hey Melo" wake word:** opt-in (Melo asks once; Settings → Melo). An offline Vosk model inside the APK (`vosk-model-small-en-in-0.4`, Apache-2.0, ~37 MB, so the download grows by about that much) listens only while Memo is in the foreground on its main tabs; audio is processed on the device and never stored or sent, so nothing new to declare. It is not a background or foreground-service mic use (Android shows its green mic dot while it listens).
+  - Voice can also open screens ("change my password"). Risky ones (delete account, password, log out, wallet, WhatsApp plan) only open; nothing is deleted, changed or paid by voice.
 - **Not collected:** financial or payment info (no payment SDK in this build), health, contacts, calendar, files, messages, web history, device or advertising IDs, crash logs, diagnostics, precise location.
 
 Security practices shown on the listing: data encrypted in transit; users can request deletion. Don't tick an independent security review.
@@ -252,7 +254,7 @@ Choose **Alarm** (core functionality: the user sets alarm-style reminders for a 
 | Notifications (`POST_NOTIFICATIONS`) | To show reminders. If it's off, Memo says so after saving a reminder and in Settings, with a link |
 | Full-screen notifications (`USE_FULL_SCREEN_INTENT`) | Alarm reminders over the lock screen (declared above) |
 | Do Not Disturb access (`ACCESS_NOTIFICATION_POLICY`, added by the notification library) | Not requested from the user; alarm channels are marked to ring through Do Not Disturb where the user allows it |
-| Microphone | Only while recording a voice note in the Vault, or while the user talks to Melo (Talk to Melo: the phone's speech recognizer turns it into text; no audio leaves the phone) |
+| Microphone | Only while recording a voice note in the Vault, or while the user talks to Melo (Talk to Melo: the phone's speech recognizer turns it into text; no audio leaves the phone), and, if the user turned on "Hey Melo", while Memo is open on its main tabs to hear Melo's name (offline, on the device) |
 | Approximate location | Optional, shows the local weather on Home |
 | Run at startup (`RECEIVE_BOOT_COMPLETED`) | Re-schedules reminders after the phone restarts |
 | Vibrate, wake lock, foreground service, network state | Used by the notification library to ring and vibrate alarms and to check the connection |

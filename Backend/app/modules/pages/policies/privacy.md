@@ -25,7 +25,7 @@ Memo does not sell your data, does not show ads, and does not use advertising or
 ## Permissions on your phone
 
 - **Notifications and alarms:** used to show your reminders, including full-screen alarm-style reminders if you turn that on. Reminders are scheduled on your phone.
-- **Microphone:** used only while you record a voice note in the Vault, or while you talk to Melo (see "Talk to Melo" below).
+- **Microphone:** used only while you record a voice note in the Vault, while you talk to Melo, or, if you turned on "Hey Melo", to hear his name while Memo is open (see "Talk to Melo" below).
 - **Approximate location (optional):** used to show the local weather on the Home screen. Your phone's rough (city-level) location is sent, rounded to about 1 km, from your phone directly to the weather service Open-Meteo, and your phone's built-in location service (which may use Google) turns it into a city name. Your location is **never** sent to or stored on Memo's servers.
 - **Photos:** you choose photos with the phone's photo picker; only the photos you pick are uploaded, made smaller first.
 
@@ -33,9 +33,11 @@ You can turn off any of these in your phone's settings. Memo keeps working witho
 
 ## Talk to Melo (voice)
 
-You can add a goal or a reminder by talking to Melo. While you talk, your phone's own speech recognition (on most phones, Google's) turns your voice into text; Memo does not record or keep your voice. The text is sent to Memo's servers to work out the goal or reminder, and from there to **Google's Gemini service**, which helps understand it. Memo does not keep the text: it is used for that one request and not stored or logged (only its length and whether it was understood). Nothing is saved until you tap "Add it", and then only the goal or reminder itself, like one you type.
+You can add a goal or a reminder by talking to Melo, or ask him to open a place in the app (for example "change my password"). For things like changing your password or deleting your account he only opens the screen; you do the rest there yourself. While you talk, your phone's own speech recognition (on most phones, Google's) turns your voice into text; Memo does not record or keep your voice. The text is sent to Memo's servers to work out the goal or reminder, and from there to **Google's Gemini service**, which helps understand it. Memo does not keep the text: it is used for that one request and not stored or logged (only its length and whether it was understood). Nothing is saved until you tap "Add it", and then only the goal or reminder itself, like one you type.
 
 Memo uses Gemini's free service. Under Google's terms for it, **Google may keep what is sent and use it to improve its products, and people at Google may read it**. So please don't say anything private or sensitive (passwords, health or money details) to Melo; type those reminders instead. If Gemini is unavailable, Memo's own server understands simple sentences without it. Talking to Melo is optional: everything can still be typed.
+
+**"Hey Melo".** If you say yes when Melo asks (or turn it on in Settings → Melo), you can call him by saying "Hey Melo". To hear his name, Memo listens with a small speech model that runs entirely on your phone, only while Memo is open on its main screens; it stops whenever Memo is in the background. That listening is never recorded, kept or sent anywhere. Only after you call him does Talk to Melo start, as described above. You can turn it off at any time in Settings.
 
 ## What we use information for
 

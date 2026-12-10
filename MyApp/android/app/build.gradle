@@ -92,6 +92,8 @@ android {
     sourceSets {
         main {
             assets.srcDirs += ["$rootDir/../assets"]
+            // "Hey Melo"'s offline listening model (prepareHeyMeloModel below).
+            assets.srcDirs += ["$buildDir/generated/vosk-assets"]
         }
     }
     defaultConfig {
@@ -152,6 +154,8 @@ configurations.all {
 dependencies {
     // The version of react-native is set by the React Native Gradle Plugin
     implementation("com.facebook.react:react-android")
+    // "Hey Melo": free, offline wake-word listening (MemoWakeModule.kt). Nothing leaves the phone.
+    implementation("com.alphacephei:vosk-android:0.3.75")
 
     if (hermesEnabled.toBoolean()) {
         implementation("com.facebook.react:hermes-android")
@@ -159,3 +163,42 @@ dependencies {
         implementation jscFlavor
     }
 }
+
+// "Hey Melo" listens offline with Vosk's small Indian-English model (36 MB,
+// Apache 2.0). It isn't kept in git: the build downloads it once, checks it,
+// caches it in ~/.cache/memo and unpacks it into the app's assets as
+// vosk-en-in/ (with the uuid file Vosk's StorageService needs).
+def heyMeloModelUrl = "https://alphacephei.com/vosk/models/vosk-model-small-en-in-0.4.zip"
+def heyMeloModelSha256 = "20663dcac4d5cb783a579c54d98339344a688e4ec6e1b4a4b059fd1235454cc7"
+def heyMeloModelZip = new File(System.getProperty("user.home"), ".cache/memo/vosk-model-small-en-in-0.4.zip")
+def heyMeloAssets = file("$buildDir/generated/vosk-assets")
+
+tasks.register("prepareHeyMeloModel") {
+    inputs.property("sha256", heyMeloModelSha256)
+    outputs.dir(heyMeloAssets)
+    doLast {
+        if (!heyMeloModelZip.exists()) {
+            heyMeloModelZip.parentFile.mkdirs()
+            ant.get(src: heyMeloModelUrl, dest: heyMeloModelZip)
+        }
+        def digest = java.security.MessageDigest.getInstance("SHA-256")
+        heyMeloModelZip.withInputStream { stream ->
+            byte[] buffer = new byte[65536]
+            int n
+            while ((n = stream.read(buffer)) > 0) digest.update(buffer, 0, n)
+        }
+        if (digest.digest().encodeHex().toString() != heyMeloModelSha256) {
+            heyMeloModelZip.delete()
+            throw new GradleException("The Hey Melo model download didn't match its checksum; the cached copy was deleted. Build again.")
+        }
+        project.delete(heyMeloAssets)
+        project.copy {
+            from zipTree(heyMeloModelZip)
+            into heyMeloAssets
+            eachFile { it.path = it.path.replaceFirst('^vosk-model-small-en-in-0.4/', 'vosk-en-in/') }
+            includeEmptyDirs = false
+        }
+        new File(heyMeloAssets, "vosk-en-in/uuid").text = "vosk-model-small-en-in-0.4"
+    }
+}
+preBuild.dependsOn("prepareHeyMeloModel")

@@ -1,7 +1,8 @@
-"""Voice assistant: spoken text in, a reminder or goal DRAFT out.
+"""Voice assistant: spoken text in, a reminder or goal DRAFT, or a screen to open, out.
 
-This endpoint never creates anything. The app shows the draft, and after the
-person confirms it, saves it with the existing create APIs.
+This endpoint never creates, changes or deletes anything. The app shows a
+draft and, once the person confirms it, saves it with the existing create
+APIs; for "navigate" it just opens the screen.
 
 POST /api/v1/assistant/parse   (Bearer access token required)
 
@@ -15,7 +16,7 @@ Request
 
 Response 200
     {
-      "intent": "reminder" | "goal" | "unknown",
+      "intent": "reminder" | "goal" | "navigate" | "unknown",
       "reminder": {                       null unless intent == "reminder"
         "title": str,                     1..200 chars           -> ReminderCreate.title
         "remind_at": str,                 ISO 8601, same offset as `now`, always after `now`
@@ -31,6 +32,18 @@ Response 200
                                           POST /api/v1/tracks/{id}/actions {"title": habit}
                                           (repeat_type defaults to DAILY)
       } | null,
+      "navigate": {                       null unless intent == "navigate"
+        "screen": "home" | "goals" | "reminders" | "vault" | "profile"      (the 5 tabs)
+                | "news" | "streak" | "badges" | "find_friend"
+                | "settings"          notifications, alarms, sound, theme, language, Melo on Home,
+                                      public profile/privacy, log out (only opens Settings)
+                | "why_memo" | "change_password" | "delete_account" | "wallet" | "whatsapp_plan"
+                | "new_goal" | "new_reminder"   wants to create one but said nothing more
+                | "new_note"                    write a Vault note / diary / voice note
+                | "goal",                       one existing goal, named by `query`
+        "query": str | null               only for "goal": words of the goal's name (<= 80 chars),
+                                          for the app to match against the person's goals
+      } | null,
       "reply": str,                       one short sentence for Melo to say, in `lang`
                                           (Telugu script for "te")
       "source": "ai" | "rules"            Gemini, or the built-in rules parser
@@ -38,6 +51,14 @@ Response 200
 
 Errors: 401 without a valid token, 422 for a bad body, 429 over the limit
 (20 a minute, 200 a day per account; Retry-After header).
+
+Which wins: a reminder or goal said with details (a title and/or a time)
+is a draft, even if it mentions a screen ("remind me to change my password
+tomorrow at 9 am" is a reminder). Account and money asks (delete account,
+log out, change password, wallet, WhatsApp plan) are only ever "navigate".
+A bare "add a reminder" / "create a goal" opens new_reminder / new_goal; a
+time with nothing to do ("remind me tomorrow") is a draft titled "Reminder"
+("రిమైండర్" in Telugu).
 
 Time rules: a time without a date that has already passed today means
 tomorrow; "tomorrow" without a time means 09:00; "in 2 hours" counts from

@@ -18,3 +18,8 @@
 -keepclasseswithmembers class * {
   public void onPayment*(...);
 }
+
+# "Hey Melo" (Vosk loads its native library through JNA, which finds classes by name).
+-keep class com.sun.jna.** { *; }
+-keep class org.vosk.** { *; }
+-dontwarn java.awt.**

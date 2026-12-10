@@ -58,6 +58,8 @@ import { ConsistencyScreen } from '../modules/streaks/screens/ConsistencyScreen'
 import { AchievementsScreen } from '../modules/streaks/screens/AchievementsScreen';
 import { TalkToMeloScreen } from '../modules/assistant/TalkToMeloScreen';
 import { TalkBubble } from '../modules/assistant/TalkBubble';
+import { useHeyMelo } from '../modules/assistant/wake';
+import { useWakeSetting } from '../modules/assistant/wakeSetting';
 import { NewsScreen } from '../modules/news/screens/NewsScreen';
 import { NewsArticleScreen } from '../modules/news/screens/NewsArticleScreen';
 import { RemindersScreen } from '../modules/reminders/screens/RemindersScreen';
@@ -102,7 +104,8 @@ export type RootStackParamList = {
   News: undefined;
   NewsArticle: { url: string; source: string };
   /** Talk to Melo: add a goal or a reminder by voice. */
-  TalkToMelo: undefined;
+  /** autoStart: Melo was called by voice ("Hey Melo"), so he starts listening right away. */
+  TalkToMelo: { autoStart?: boolean } | undefined;
   ReminderEditor: { reminderId?: string; date?: string } | undefined;
   VaultEntry: { entryId?: string; folder?: string } | undefined;
   Discover: undefined;
@@ -408,6 +411,12 @@ export function RootNavigator() {
   const openTalk = useCallback(() => {
     if (navigationRef.isReady()) navigationRef.navigate('TalkToMelo');
   }, []);
+  // "Hey Melo" opens Talk to Melo just like the floating mic, when the user turned it on.
+  const [wakeSetting] = useWakeSetting();
+  const showBubble = Boolean(isAuthenticated && onTabs && !keyboardOpen && !showTour && !storyOpen);
+  useHeyMelo(showBubble && wakeSetting === 'on', () => {
+    if (navigationRef.isReady()) navigationRef.navigate('TalkToMelo', { autoStart: true });
+  });
   const hasRail = Boolean(isAuthenticated && isDesktop);
 
   // Back to the tabs (popping any pushed screens), then to the chosen tab.
@@ -471,7 +480,7 @@ export function RootNavigator() {
             {isAuthenticated && !keyboardOpen && !reading ? <FloatingTabBar active={active} onPress={goToTab} /> : null}
           </>
           )}
-          {isAuthenticated && onTabs && !keyboardOpen && !showTour && !storyOpen ? <TalkBubble onPress={openTalk} /> : null}
+          {showBubble ? <TalkBubble onPress={openTalk} /> : null}
         </SheetHost>
       </RailContext.Provider>
       {showTour ? <SatyaTour goToTab={goToTab} /> : null}

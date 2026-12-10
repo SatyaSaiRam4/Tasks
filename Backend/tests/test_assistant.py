@@ -254,7 +254,7 @@ def test_gemini_good_json_and_key_sent_as_header(gemini):
     assert FAKE_KEY not in str(req.url)
     body = json.loads(req.content)
     assert body["generationConfig"]["responseMimeType"] == "application/json"
-    assert body["generationConfig"]["responseSchema"]["properties"]["intent"]["enum"] == ["reminder", "goal", "unknown"]
+    assert body["generationConfig"]["responseSchema"]["properties"]["intent"]["enum"] == ["reminder", "goal", "navigate", "unknown"]
     assert body["generationConfig"]["temperature"] <= 0.2
     assert NOW_ISO in body["systemInstruction"]["parts"][0]["text"]
     assert body["contents"][0]["parts"][0]["text"].startswith("repu sayantram")
@@ -332,3 +332,162 @@ def test_endpoint_uses_gemini_and_logs_no_text_or_key(client, auth, gemini, capl
     logged = caplog.text
     assert "assistant parse" in logged
     assert "secret clinic" not in logged and FAKE_KEY not in logged
+
+
+# ---------------------------------------------------------------------------
+# Navigation
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("text", "screen"),
+    [
+        ("open settings", "settings"),
+        ("turn on dark mode", "settings"),
+        ("change the notification sound", "settings"),
+        ("change app language", "settings"),
+        ("hide Melo on home", "settings"),
+        ("make my profile private", "settings"),
+        ("open my goals", "goals"),
+        ("my reminders", "reminders"),
+        ("show my reminder list", "reminders"),
+        ("go home", "home"),
+        ("open vault", "vault"),
+        ("my profile", "profile"),
+        ("show me the news", "news"),
+        ("news chupinchu", "news"),
+        ("varthalu", "news"),
+        ("వార్తలు", "news"),
+        ("show my streak", "streak"),
+        ("my badges", "badges"),
+        ("find a friend", "find_friend"),
+        ("search user by id", "find_friend"),
+        ("why memo", "why_memo"),
+        ("write a diary entry", "new_note"),
+        ("new voice note", "new_note"),
+        ("create a goal", "new_goal"),
+        ("I want to create a goal", "new_goal"),
+        ("add a reminder", "new_reminder"),
+        ("remind me", "new_reminder"),
+        ("set an alarm", "new_reminder"),
+        ("సెట్టింగ్స్ తెరువు", "settings"),
+    ],
+)
+def test_rules_open_screens(text, screen):
+    r = at(text)
+    assert r.intent == "navigate", (text, r)
+    assert r.navigate.screen == screen and r.navigate.query is None
+    assert r.reminder is None and r.goal is None and r.reply
+
+
+@pytest.mark.parametrize(
+    ("text", "screen"),
+    [
+        ("delete my account", "delete_account"),
+        ("account delete cheyyi", "delete_account"),
+        ("log out", "settings"),
+        ("sign me out please", "settings"),
+        ("లాగ్ అవుట్", "settings"),
+        ("change my password", "change_password"),
+        ("change password tomorrow at 9", "change_password"),  # no "remind me": still only opens the screen
+        ("show my wallet", "wallet"),
+        ("redeem my points", "wallet"),
+        ("send money to my account", "wallet"),
+        ("buy the whatsapp plan", "whatsapp_plan"),
+    ],
+)
+def test_risky_asks_only_navigate(text, screen):
+    for lang in ("en", "te"):
+        r = at(text, lang)
+        assert r.intent == "navigate" and r.navigate.screen == screen, (text, r)
+        assert r.reminder is None and r.goal is None
+
+
+def test_open_one_goal_by_name():
+    for text in ("open my fitness goal", "naa fitness goal open cheyyi", "show the fitness goal"):
+        r = at(text)
+        assert r.intent == "navigate" and r.navigate.screen == "goal" and r.navigate.query == "fitness", text
+    assert at("open my fitness goal").reply == 'Opening your goal "fitness".'
+
+
+def test_details_beat_navigation_words():
+    r = at("remind me to change password tomorrow 9am")
+    assert r.intent == "reminder" and r.navigate is None
+    assert r.reminder.title == "Change password"
+    assert r.reminder.remind_at.isoformat() == "2026-12-11T09:00:00+05:30"
+    assert at("remind me to check the news at 7 pm").intent == "reminder"
+    assert at("set alarm at 6 am to wake up").reminder.title == "Wake up"
+    g = at("new goal read daily for 21 days")
+    assert g.intent == "goal" and g.goal.days == 21
+
+
+def test_time_without_title_is_a_reminder_draft():
+    r = at("remind me tomorrow")
+    assert r.intent == "reminder" and r.reminder.title == "Reminder"
+    assert r.reminder.remind_at.isoformat() == "2026-12-11T09:00:00+05:30"
+    assert r.reply == "Okay! I'll remind you tomorrow at 9 AM."
+    te = at("remind me tomorrow", "te")
+    assert te.reminder.title == "రిమైండర్" and te.reply == "సరే! రేపు ఉదయం 9 గంటలకు గుర్తు చేస్తాను."
+
+
+def test_navigate_replies_in_both_languages():
+    assert at("open settings").reply == "Opening your settings."
+    assert at("open settings", "te").reply == "సెట్టింగ్స్ తెరుస్తున్నాను."
+    assert "confirm" in at("delete my account").reply
+    assert any("ఀ" <= ch <= "౿" for ch in at("delete my account", "te").reply)
+
+
+def test_unknown_stays_unknown():
+    for text in ("what's the weather like", "tell me a joke", "blah blah"):
+        r = at(text)
+        assert r.intent == "unknown" and r.navigate is None and r.reminder is None and r.goal is None
+
+
+def test_endpoint_navigate_shape(client, auth):
+    res = client.post(API, json={"text": "open my fitness goal", "now": NOW_ISO}, headers=auth)
+    body = res.json()
+    assert res.status_code == 200
+    assert body["intent"] == "navigate" and body["reminder"] is None and body["goal"] is None
+    assert body["navigate"] == {"screen": "goal", "query": "fitness"}
+    res = client.post(API, json={"text": "remind me to call Amma at 7 pm", "now": NOW_ISO}, headers=auth)
+    assert res.json()["navigate"] is None
+
+
+def test_gemini_navigate(gemini):
+    gemini.response = httpx.Response(200, json=gemini_reply({"intent": "navigate", "screen": "news", "query": "ignored"}))
+    r = service.parse("ee roju varthalu chupinchu", NOW, "te")
+    assert r.source == "ai" and r.intent == "navigate"
+    assert r.navigate.screen == "news" and r.navigate.query is None
+    assert r.reply == "ఈ రోజు వార్తలు తెరుస్తున్నాను."
+    schema = json.loads(gemini.requests[0].content)["generationConfig"]["responseSchema"]["properties"]
+    assert "navigate" in schema["intent"]["enum"] and "delete_account" in schema["screen"]["enum"]
+
+
+def test_gemini_navigate_to_one_goal(gemini):
+    gemini.response = httpx.Response(200, json=gemini_reply({"intent": "navigate", "screen": "goal", "query": " fitness "}))
+    r = service.parse("open my fitness goal", NOW, "en")
+    assert r.source == "ai" and r.navigate.screen == "goal" and r.navigate.query == "fitness"
+    gemini.response = httpx.Response(200, json=gemini_reply({"intent": "navigate", "screen": "goal", "query": ""}))
+    assert service.parse("open my goal", NOW, "en").navigate.screen == "goals"
+
+
+def test_gemini_invalid_screen_falls_back_to_rules(gemini):
+    gemini.response = httpx.Response(200, json=gemini_reply({"intent": "navigate", "screen": "admin_panel"}))
+    r = service.parse("open settings", NOW, "en")
+    assert r.source == "rules" and r.navigate.screen == "settings"
+    gemini.response = httpx.Response(200, json=gemini_reply({"intent": "navigate"}))
+    assert service.parse("open settings", NOW, "en").source == "rules"
+
+
+def test_gemini_draft_for_risky_ask_is_rejected(gemini):
+    gemini.response = httpx.Response(
+        200, json=gemini_reply({"intent": "reminder", "title": "Delete account", "remind_at": "2026-12-10T19:00:00+05:30"})
+    )
+    r = service.parse("delete my account", NOW, "en")
+    assert r.source == "rules" and r.intent == "navigate" and r.navigate.screen == "delete_account"
+    # ...but a reminder said as one is fine.
+    gemini.response = httpx.Response(
+        200, json=gemini_reply({"intent": "reminder", "title": "Change password", "remind_at": "2026-12-11T09:00:00+05:30"})
+    )
+    r = service.parse("remind me to change password tomorrow 9am", NOW, "en")
+    assert r.source == "ai" and r.intent == "reminder"

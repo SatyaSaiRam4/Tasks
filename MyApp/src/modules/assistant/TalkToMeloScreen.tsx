@@ -4,7 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Toast from '@ant-design/react-native/lib/toast';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { brand, colors, font, radius, spacing, type as t } from '../../theme';
 import { Backdrop } from '../../layouts/Backdrop';
@@ -17,10 +17,13 @@ import { getErrorMessage } from '../../utils/apiError';
 import { scheduleReminder } from '../../notifications';
 import { useCreateReminderMutation } from '../reminders/remindersApi';
 import { repeatLabel } from '../reminders/repeat';
-import { useCreateActionMutation, useCreateTrackMutation } from '../routines/routinesApi';
+import { useCreateActionMutation, useCreateTrackMutation, useListTracksQuery } from '../routines/routinesApi';
 import type { RootStackParamList } from '../../navigation/RootNavigator';
 import { useParseSpeechMutation, type AssistantDraft } from './assistantApi';
 import { voice, voiceErrorText, type VoiceLang } from './voice';
+import { findGoal, openScreen } from './assistantNav';
+import { wakeSupported } from './wake';
+import { useWakeSetting } from './wakeSetting';
 
 const MODEL_PAGE = 'file:///android_asset/web/satya/index.html';
 const LANG_KEY = 'memo.voiceLang';
@@ -33,16 +36,28 @@ type Phase = 'idle' | 'listening' | 'thinking' | 'confirm' | 'saving' | 'done';
 
 const COPY = {
   en: {
-    hello: 'Hi! Tap the mic and tell me a goal or a reminder.',
-    examples: ['Remind me to call Amma tomorrow at 7 pm', 'New goal: get fit in 30 days, walk every day'],
+    hello: 'Hi! Tap the mic and tell me a goal, a reminder, or where to go.',
+    examples: ['Remind me to call Amma tomorrow at 7 pm', 'New goal: get fit in 30 days, walk every day', 'Open change password'],
+    yes: 'Yes?',
+    noGoal: 'I couldn’t find that goal, so here are all your goals.',
+    wakeAsk: 'Want to wake me by saying “Hey Melo”?',
+    wakeNote: 'I listen on your phone only, while Memo is open. Nothing is recorded.',
+    wakeOn: 'Yay! Say “Hey Melo” anytime Memo is open.',
+    wakeOff: 'Okay! Tap my mic when you need me.',
     listening: 'I’m listening…',
     thinking: 'Let me think…',
     parseFailed: 'I couldn’t understand that just now. Try again?',
     added: { reminder: 'Done! Your reminder is set.', goal: 'Done! Your goal is ready.' },
   },
   te: {
-    hello: 'హాయ్! మైక్ నొక్కి మీ గోల్ లేదా రిమైండర్ చెప్పండి.',
-    examples: ['రేపు సాయంత్రం 7 కి అమ్మకి కాల్ చేయమని గుర్తు చెయ్యి', 'కొత్త గోల్: 30 రోజుల్లో ఫిట్‌గా ఉండాలి, రోజూ వాకింగ్'],
+    hello: 'హాయ్! మైక్ నొక్కి మీ గోల్, రిమైండర్ లేదా ఏ స్క్రీన్ తెరవాలో చెప్పండి.',
+    examples: ['రేపు సాయంత్రం 7 కి అమ్మకి కాల్ చేయమని గుర్తు చెయ్యి', 'కొత్త గోల్: 30 రోజుల్లో ఫిట్‌గా ఉండాలి, రోజూ వాకింగ్', 'సెట్టింగ్స్ తెరువు'],
+    yes: 'చెప్పండి?',
+    noGoal: 'ఆ గోల్ దొరకలేదు, మీ గోల్స్ అన్నీ చూపిస్తున్నాను.',
+    wakeAsk: '“Hey Melo” అని పిలిస్తే రావాలా?',
+    wakeNote: 'మెమో తెరిచి ఉన్నప్పుడు మాత్రమే, మీ ఫోన్‌లోనే వింటాను. ఏదీ రికార్డ్ కాదు.',
+    wakeOn: 'సరే! మెమో తెరిచి ఉన్నప్పుడు “Hey Melo” అని పిలవండి.',
+    wakeOff: 'సరే! అవసరమైతే నా మైక్ నొక్కండి.',
     listening: 'వింటున్నాను…',
     thinking: 'ఆలోచిస్తున్నాను…',
     parseFailed: 'ఇప్పుడు అర్థం కాలేదు. మళ్ళీ ప్రయత్నించండి.',
@@ -51,7 +66,10 @@ const COPY = {
 };
 
 /**
- * Talk to Melo: say a goal or a reminder and Melo sets it up. He leans in
+ * Talk to Melo: say a goal or a reminder and Melo sets it up, or ask for a
+ * place in the app ("change my password") and he opens it (risky ones like
+ * delete account only open; the user confirms there). Opened by the floating
+ * mic or by saying "Hey Melo" (then he starts listening by himself). He leans in
  * with a hand to his ear while you talk (and nods along as you speak),
  * thinks, then says back what he understood and shows it. Nothing is saved
  * until you tap "Add it". Speech is turned into text by the phone; the text
@@ -59,6 +77,11 @@ const COPY = {
  */
 export function TalkToMeloScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const autoStart = useRoute<RouteProp<RootStackParamList, 'TalkToMelo'>>().params?.autoStart ?? false;
+  const [wakeSetting, setWakeSetting] = useWakeSetting();
+  const tracks = useListTracksQuery();
+  const tracksRef = useRef(tracks.data);
+  tracksRef.current = tracks.data;
   const { system: reduced } = useMotion();
   const [lang, setLang] = useState<VoiceLang>('en');
   const [phase, setPhase] = useState<Phase>('idle');
@@ -121,6 +144,15 @@ export function TalkToMeloScreen() {
       melo("window.satya.now('think');");
       try {
         const result = await parse({ text, lang: langRef.current }).unwrap();
+        if (result.intent === 'navigate' && result.navigate) {
+          const { screen, query } = result.navigate;
+          const goal = screen === 'goal' && query ? findGoal(tracksRef.current ?? [], query) : null;
+          setDraft(null);
+          go('idle');
+          await say(screen === 'goal' && !goal ? COPY[langRef.current].noGoal : result.reply);
+          openScreen(navigation, screen, goal);
+          return;
+        }
         if (result.intent === 'unknown') {
           setDraft(null);
           go('idle');
@@ -134,7 +166,7 @@ export function TalkToMeloScreen() {
         await say(COPY[langRef.current].parseFailed);
       }
     },
-    [melo, parse, say],
+    [melo, navigation, parse, say],
   );
 
   // What the phone hears.
@@ -192,7 +224,7 @@ export function TalkToMeloScreen() {
     return () => loop.stop();
   }, [phase, reduced, pulse]);
 
-  const startListening = async () => {
+  const startListening = useCallback(async () => {
     if (phaseRef.current === 'listening') {
       voice.stop();
       return;
@@ -213,6 +245,28 @@ export function TalkToMeloScreen() {
     setMessage(COPY[langRef.current].listening);
     go('listening');
     voice.start(langRef.current);
+  }, [melo, say]);
+
+  // Called with "Hey Melo": he answers and listens straight away.
+  const woke = useRef(false);
+  useEffect(() => {
+    if (!autoStart || woke.current) return;
+    woke.current = true;
+    const timer = setTimeout(async () => {
+      await say(COPY[langRef.current].yes);
+      startListening();
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [autoStart, say, startListening]);
+
+  const askWake = wakeSupported && wakeSetting === 'unset';
+  const answerWake = async (yes: boolean) => {
+    if (yes && !(await voice.askMic())) {
+      say(voiceErrorText('permission', langRef.current));
+      return;
+    }
+    setWakeSetting(yes ? 'on' : 'off');
+    say(COPY[langRef.current][yes ? 'wakeOn' : 'wakeOff']);
   };
 
   const add = async () => {
@@ -298,6 +352,19 @@ export function TalkToMeloScreen() {
 
         {(phase === 'confirm' || phase === 'saving') && draft ? (
           <DraftCard draft={draft} />
+        ) : phase === 'idle' && askWake ? (
+          <View style={styles.card}>
+            <View style={styles.cardHead}>
+              <Icon name="mic" size={16} color={colors.gold} />
+              <Text style={t.micro}>Hey Melo</Text>
+            </View>
+            <Text style={t.subtitle}>{copy.wakeAsk}</Text>
+            <Text style={t.caption}>{copy.wakeNote}</Text>
+            <View style={[styles.actions, styles.wakeActions]}>
+              <Button label={lang === 'te' ? 'వద్దు' : 'No thanks'} variant="secondary" onPress={() => answerWake(false)} fullWidth={false} style={styles.flex} />
+              <Button label={lang === 'te' ? 'అవును' : 'Yes'} icon="check" onPress={() => answerWake(true)} fullWidth={false} style={styles.flex} />
+            </View>
+          </View>
         ) : phase === 'idle' && !heard ? (
           <View style={styles.examples}>
             <Text style={t.caption}>{lang === 'te' ? 'ఇలా చెప్పండి:' : 'Try saying:'}</Text>
@@ -501,6 +568,9 @@ const styles = StyleSheet.create({
   actions: {
     flexDirection: 'row',
     gap: spacing.md,
+  },
+  wakeActions: {
+    marginTop: spacing.sm,
   },
   micRow: {
     alignItems: 'center',

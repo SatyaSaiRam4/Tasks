@@ -42,9 +42,40 @@ class GoalDraft(BaseModel):
     habits: list[str]  # each -> POST /tracks/{id}/actions {"title": habit} (daily by default)
 
 
+Screen = Literal[
+    "home",
+    "goals",
+    "reminders",
+    "vault",
+    "profile",
+    "news",
+    "streak",
+    "badges",
+    "find_friend",
+    "settings",
+    "why_memo",
+    "change_password",
+    "delete_account",
+    "wallet",
+    "whatsapp_plan",
+    "new_goal",
+    "new_reminder",
+    "new_note",
+    "goal",
+]
+SCREENS: tuple[str, ...] = Screen.__args__
+QUERY_MAX = 80
+
+
+class NavigateDraft(BaseModel):
+    screen: Screen
+    query: str | None = None  # only for screen "goal": words of the goal's name, matched by the app
+
+
 class ParseResponse(BaseModel):
-    intent: Literal["reminder", "goal", "unknown"]
+    intent: Literal["reminder", "goal", "navigate", "unknown"]
     reminder: ReminderDraft | None = None
     goal: GoalDraft | None = None
+    navigate: NavigateDraft | None = None
     reply: str
     source: Literal["ai", "rules"]

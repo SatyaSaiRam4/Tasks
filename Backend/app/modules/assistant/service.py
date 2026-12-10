@@ -33,8 +33,11 @@ from .schemas import (
     HABIT_MAX,
     MAX_GOAL_DAYS,
     MAX_HABITS,
+    QUERY_MAX,
     REMINDER_TITLE_MAX,
+    SCREENS,
     GoalDraft,
+    NavigateDraft,
     ParseResponse,
     ReminderDraft,
 )
@@ -347,7 +350,7 @@ _LEAD = re.compile(r"^(?:(?:hey|hi|ok|okay)\s+)?(?:melo\b[\s,!.]*)?(?:(?:please|
 _REMIND = re.compile(
     _L
     + r"(?:remind\s+me|set\s+(?:me\s+)?(?:a\s+|an\s+)?reminder|add\s+(?:a\s+)?reminder|create\s+(?:a\s+)?reminder"
-    + r"|make\s+(?:a\s+)?reminder|new\s+reminder|reminder|don'?t\s+let\s+me\s+forget)"
+    + r"|make\s+(?:a\s+)?reminder|new\s+reminder|set\s+(?:me\s+)?(?:an\s+)?alarm|reminder|don'?t\s+let\s+me\s+forget)"
     + r"(?:\s+(?P<conn>to|that\s+i\s+(?:need|have)\s+to|that\s+i\s+should|that\s+i|that|about|for|of))?"
     + _R,
     _FLAGS,
@@ -510,27 +513,176 @@ def _goal(title: str, days: int, habits: list[str], now: datetime) -> GoalDraft:
     return GoalDraft(title=title, days=days, start_date=start, end_date=start + timedelta(days=days - 1), habits=habits)
 
 
+# ---------------------------------------------------------------------------
+# Rules: which screen
+# ---------------------------------------------------------------------------
+
+_OPEN_VERB = r"(?:open|show(?:\s+me)?|go\s+to|take\s+me\s+to|see|view|check)"
+# (screen, risky, pattern), most specific first. Risky entries (account, log
+# out, money) are only ever opened, never acted on or turned into a draft.
+_NAV: list[tuple[str, bool, re.Pattern]] = [
+    (
+        "delete_account",
+        True,
+        re.compile(
+            _w(
+                r"(?:delete|remove|close|deactivate|erase|cancel)\s+(?:my\s+)?(?:memo\s+)?account"
+                r"|account\s+(?:delete|deletion|remove|teesey\S*|తొలగ\S*|డిలీట్\S*)"
+                r"|అకౌంట్\s*(?:డిలీట్\S*|తొలగ\S*)"
+            ),
+            _FLAGS,
+        ),
+    ),
+    ("change_password", True, re.compile(_w(r"pass\s*words?|పాస్\S*వర్డ్\S*"), _FLAGS)),
+    ("settings", True, re.compile(_w(r"log\s*(?:me\s+)?out|logout|sign\s*(?:me\s+)?out|signout|లాగ్\s*అవుట్\S*|లాగౌట్\S*"), _FLAGS)),
+    (
+        "whatsapp_plan",
+        True,
+        re.compile(_w(r"whats\s*app|what'?s\s+app|వాట్సాప్\S*|subscription|premium(?:\s+plan)?|buy\s+(?:a\s+|the\s+)?plan"), _FLAGS),
+    ),
+    (
+        "wallet",
+        True,
+        re.compile(
+            _w(r"wallet|rewards?|pay\s*outs?|redeem\S*|points|cash\s*back|my\s+money|money|dabbulu|డబ్బు\S*|వాలెట్\S*|రివార్డ్\S*"),
+            _FLAGS,
+        ),
+    ),
+    (
+        "new_note",
+        False,
+        re.compile(
+            _w(
+                r"(?:write|add|new|create|take|make|record|start)\s+(?:a\s+|an\s+|new\s+|my\s+)*(?:voice\s+)?"
+                r"(?:note|diary(?:\s+entry)?|journal(?:\s+entry)?|vault\s+note)"
+                r"|(?:note|diary|journal)\s+(?:raay\S*|raas\S*|rast\S*|rayi|rayali)"
+                r"|(?:డైరీ|నోట్)\s*రా\S*"
+            ),
+            _FLAGS,
+        ),
+    ),
+    ("news", False, re.compile(_w(r"news|headlines|varthalu|vartalu|vaarthalu|వార్తలు|న్యూస్"), _FLAGS)),
+    ("streak", False, re.compile(_w(r"streaks?|స్ట్రీక్\S*"), _FLAGS)),
+    ("badges", False, re.compile(_w(r"badges?|achievements?|trophies|medals?|బ్యాడ్జ్\S*"), _FLAGS)),
+    (
+        "find_friend",
+        False,
+        re.compile(
+            _w(
+                r"find\s+(?:a\s+|my\s+)?friends?|search\s+(?:for\s+)?(?:a\s+)?(?:user|friend|person|people)\S*"
+                r"|add\s+(?:a\s+)?friends?|friends?|user\s*id|స్నేహితు\S*"
+            ),
+            _FLAGS,
+        ),
+    ),
+    ("why_memo", False, re.compile(_w(r"why\s+memo|about\s+memo|what\s+is\s+memo|memo\s+enduku|మెమో\s+ఎందుకు"), _FLAGS)),
+    (
+        "settings",
+        False,
+        re.compile(
+            _w(
+                r"settings?|notifications?|alarm\s+(?:sounds?|settings?|tones?|volume)|alarms|sounds?|ringtone|vibrat\S*|themes?|dark\s+mode|light\s+mode|night\s+mode"
+                r"|language|bhasha|భాష|privacy|private|public\s+profile|melo\s+on\s+home|(?:show|hide)\s+melo|preferences"
+                r"|సెట్టింగ్\S*|నోటిఫికేషన్\S*"
+            ),
+            _FLAGS,
+        ),
+    ),
+    (
+        "new_reminder",
+        False,
+        re.compile(
+            _w(
+                r"(?:add|create|make|set|new|kotha)\s+(?:a\s+|an\s+|new\s+)*reminder|reminder\s+(?:pettu|add\s+cheyyi)"
+                r"|కొత్త\s+రిమైండర్|రిమైండర్\s+పెట్టు"
+            ),
+            _FLAGS,
+        ),
+    ),
+    (
+        "new_goal",
+        False,
+        re.compile(
+            _w(
+                r"(?:add|create|make|start|set|new|kotha|begin)\s+(?:a\s+|an\s+|new\s+|my\s+)*(?:goal|lakshyam)"
+                r"|(?:goal|lakshyam)\s+pettu|కొత్త\s+లక్ష్యం|లక్ష్యం\s+పెట్టు"
+            ),
+            _FLAGS,
+        ),
+    ),
+    (
+        "reminders",
+        False,
+        re.compile(_w(r"reminders|reminder\s+list|(?:my|all|naa)\s+reminders?|రిమైండర్లు|రిమైండర్స్"), _FLAGS),
+    ),
+    (
+        "goals",
+        False,
+        re.compile(_w(r"goals|(?:my|all|naa)\s+goals?|habits|lakshyalu|లక్ష్యాలు|plans"), _FLAGS),
+    ),
+    ("vault", False, re.compile(_w(r"vault|diary|notes?|journal|వాల్ట్|డైరీ|నోట్స్|నోట్"), _FLAGS)),
+    ("profile", False, re.compile(_w(r"profile|my\s+account|account|ప్రొఫైల్"), _FLAGS)),
+    ("home", False, re.compile(_w(r"home(?:\s*screen)?|main\s*screen|dashboard|హోమ్"), _FLAGS)),
+]
+_ONE_GOAL = [
+    re.compile("^" + _OPEN_VERB + r"\s+(?:my\s+|the\s+)?(?P<q>.+?)\s+(?:goal|lakshyam|లక్ష్యం)$", _FLAGS),
+    re.compile(
+        r"^(?:naa\s+)?(?P<q>.+?)\s+(?:goal|lakshyam|లక్ష్యం)\s+(?:open|chupinchu|choopinchu|teruvu|చూపించు|తెరువు)\S*(?:\s+cheyyi)?$",
+        _FLAGS,
+    ),
+]
+_NOT_A_GOAL_NAME = {"my", "the", "all", "a", "new", "naa", "today's", "todays"}
+_STRONG_REMIND = re.compile(
+    _w(
+        r"remind\s+me|(?:set|add|create|make|new)\s+(?:me\s+)?(?:a\s+|an\s+)?reminder|don'?t\s+let\s+me\s+forget"
+        r"|gurthu|gurtu|guruthu|గుర్తు"
+    ),
+    _FLAGS,
+)
+
+
+def navigation(text: str) -> tuple[NavigateDraft, bool] | None:
+    """The screen `text` asks for, and whether it's a risky one; None if none."""
+    body = _squash(_LEAD.sub("", _squash(text), count=1)).strip(" .!?")
+    for pattern in _ONE_GOAL:
+        m = pattern.match(body)
+        if m:
+            query = _cut(_clean_title(m.group("q")), QUERY_MAX)
+            if query and query.lower() not in _NOT_A_GOAL_NAME and not query.lower().endswith((" new", " a")):
+                return NavigateDraft(screen="goal", query=query), False
+    for screen, risky, pattern in _NAV:
+        if pattern.search(body):
+            return NavigateDraft(screen=screen), risky
+    return None
+
+
 def parse_rules(text: str, now: datetime, lang: Lang) -> ParseResponse:
     text = _squash(text)
     body = _LEAD.sub("", text, count=1).strip()
 
-    # Goals first: "new goal ...", "goal: ...", "I want to ... every day".
+    # 1. Goals with details: "new goal ...", "goal: ...", "I want to ... every day".
     m = _GOAL_EXPLICIT.match(body) or _GOAL_STATED.match(body)
     if m:
         goal = _goal_from(m.group("rest"), now, daily_is_habit=False)
         if goal:
             return _respond("goal", None, goal, lang, "rules", now)
+    nav = navigation(body)
     remind = _REMIND.search(body) or _GURTHU.search(body)
+    if remind and nav and nav[0].screen == "reminders" and not _STRONG_REMIND.search(body):
+        remind = None  # "show my reminder list" opens the list
     want = _WANT.match(body)
     if not remind and want and _EVERY_DAY.search(want.group("rest")):
         goal = _goal_from(want.group("rest"), now, daily_is_habit=True)
         if goal:
             return _respond("goal", None, goal, lang, "rules", now)
 
+    # 2. Reminders said as reminders win over any screen word
+    #    ("remind me to change my password tomorrow at 9 am").
     when = extract_when(body, now)
+    title = ""
+    as_action = False
     if remind or when.at:
         rest = when.rest
-        as_action = False
         rm = _REMIND.search(rest)
         if rm:
             conn = (rm.group("conn") or "").lower()
@@ -539,11 +691,25 @@ def parse_rules(text: str, now: datetime, lang: Lang) -> ParseResponse:
             rest = after if _clean_title(after) else before
         rest = _GURTHU.sub(" ", rest)
         title = _capitalize(_cut(_clean_title(rest), REMINDER_TITLE_MAX))
-        if title:
-            at = when.at or _default_time(now)
-            draft = ReminderDraft(title=title, remind_at=at, repeat=when.repeat)
-            return _respond("reminder", draft, None, lang, "rules", now, as_action=as_action)
+    if remind and title:
+        draft = ReminderDraft(title=title, remind_at=when.at or _default_time(now), repeat=when.repeat)
+        return _respond("reminder", draft, None, lang, "rules", now, as_action=as_action)
 
+    # 3. Screens. Risky ones (account, money) always just open; others give way
+    #    to a timed sentence ("news at 7 pm" is a reminder).
+    if nav and (nav[1] or not when.at):
+        return _respond("navigate", None, None, lang, "rules", now, navigate=nav[0])
+
+    # 4. A time with something to do, or a bare "remind me tomorrow".
+    if when.at and (title or remind):
+        draft = ReminderDraft(title=title or _DEFAULT_TITLES[lang == "te"], remind_at=when.at, repeat=when.repeat)
+        return _respond("reminder", draft, None, lang, "rules", now, as_action=as_action)
+    if nav:
+        return _respond("navigate", None, None, lang, "rules", now, navigate=nav[0])
+    if remind:
+        return _respond("navigate", None, None, lang, "rules", now, navigate=NavigateDraft(screen="new_reminder"))
+    if m:  # "create a goal" with nothing more
+        return _respond("navigate", None, None, lang, "rules", now, navigate=NavigateDraft(screen="new_goal"))
     return _respond("unknown", None, None, lang, "rules", now)
 
 
@@ -557,6 +723,7 @@ def _default_time(now: datetime) -> datetime:
 # Replies (what Melo says)
 # ---------------------------------------------------------------------------
 
+_DEFAULT_TITLES = ("Reminder", "రిమైండర్")
 _TE_WEEKDAYS = [w[2] for w in _WEEKDAY_WORDS]
 _EN_WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 _EN_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
@@ -622,6 +789,10 @@ def _when_te(at: datetime, now: datetime, repeat: str) -> str:
 
 
 def _reminder_reply(draft: ReminderDraft, now: datetime, lang: Lang, as_action: bool) -> str:
+    if draft.title in _DEFAULT_TITLES:  # nothing said but the time
+        if lang == "te":
+            return f"సరే! {_when_te(draft.remind_at, now, draft.repeat)} గుర్తు చేస్తాను."
+        return f"Okay! I'll remind you {_when_en(draft.remind_at, now, draft.repeat)}."
     if lang == "te":
         return f'సరే! {_when_te(draft.remind_at, now, draft.repeat)} "{draft.title}" అని గుర్తు చేస్తాను.'
     title = draft.title
@@ -644,8 +815,56 @@ def _goal_reply(goal: GoalDraft, lang: Lang) -> str:
 
 def _unknown_reply(lang: Lang) -> str:
     if lang == "te":
-        return 'నేను రిమైండర్లు, లక్ష్యాలు పెట్టగలను. ఇలా చెప్పండి: "రేపు 7 కి అమ్మకి కాల్ చేయమని గుర్తు చేయి".'
-    return 'I can set reminders and goals. Try "Remind me to call Amma at 7 PM" or "New goal: read daily for 21 days".'
+        return 'నేను రిమైండర్లు, లక్ష్యాలు పెట్టగలను, ఏ పేజీ అయినా తెరవగలను. ఇలా చెప్పండి: "రేపు 7 కి అమ్మకి కాల్ చేయమని గుర్తు చేయి".'
+    return 'I can set reminders and goals, or open any screen. Try "Remind me to call Amma at 7 PM" or "Open my goals".'
+
+
+_SCREEN_EN = {
+    "home": "Opening Home.",
+    "goals": "Opening your goals.",
+    "reminders": "Opening your reminders.",
+    "vault": "Opening your Vault.",
+    "profile": "Opening your profile.",
+    "news": "Opening today's news.",
+    "streak": "Opening your streak.",
+    "badges": "Opening your badges.",
+    "find_friend": "Opening Find a friend.",
+    "settings": "Opening your settings.",
+    "why_memo": "Opening Why Memo.",
+    "change_password": "Opening Change password.",
+    "delete_account": "Opening Delete account. You can confirm there.",
+    "wallet": "Opening your wallet.",
+    "whatsapp_plan": "Opening the WhatsApp plan.",
+    "new_goal": "Let's make a new goal.",
+    "new_reminder": "Let's set a new reminder.",
+    "new_note": "Opening a new note.",
+}
+_SCREEN_TE = {
+    "home": "హోమ్ తెరుస్తున్నాను.",
+    "goals": "మీ లక్ష్యాలు తెరుస్తున్నాను.",
+    "reminders": "మీ రిమైండర్లు తెరుస్తున్నాను.",
+    "vault": "మీ వాల్ట్ తెరుస్తున్నాను.",
+    "profile": "మీ ప్రొఫైల్ తెరుస్తున్నాను.",
+    "news": "ఈ రోజు వార్తలు తెరుస్తున్నాను.",
+    "streak": "మీ స్ట్రీక్ తెరుస్తున్నాను.",
+    "badges": "మీ బ్యాడ్జ్‌లు తెరుస్తున్నాను.",
+    "find_friend": "స్నేహితుడిని వెతికే పేజీ తెరుస్తున్నాను.",
+    "settings": "సెట్టింగ్స్ తెరుస్తున్నాను.",
+    "why_memo": "Memo ఎందుకు పేజీ తెరుస్తున్నాను.",
+    "change_password": "పాస్‌వర్డ్ మార్చే పేజీ తెరుస్తున్నాను.",
+    "delete_account": "అకౌంట్ తొలగించే పేజీ తెరుస్తున్నాను. అక్కడ మీరే నిర్ధారించాలి.",
+    "wallet": "మీ వాలెట్ తెరుస్తున్నాను.",
+    "whatsapp_plan": "WhatsApp ప్లాన్ తెరుస్తున్నాను.",
+    "new_goal": "సరే, కొత్త లక్ష్యం పెడదాం.",
+    "new_reminder": "సరే, కొత్త రిమైండర్ పెడదాం.",
+    "new_note": "కొత్త నోట్ తెరుస్తున్నాను.",
+}
+
+
+def _navigate_reply(nav: NavigateDraft, lang: Lang) -> str:
+    if nav.screen == "goal":
+        return f'"{nav.query}" లక్ష్యం తెరుస్తున్నాను.' if lang == "te" else f'Opening your goal "{nav.query}".'
+    return (_SCREEN_TE if lang == "te" else _SCREEN_EN)[nav.screen]
 
 
 def _respond(
@@ -656,14 +875,20 @@ def _respond(
     source: str,
     now: datetime,
     as_action: bool = False,
+    navigate: NavigateDraft | None = None,
 ) -> ParseResponse:
     if intent == "reminder" and reminder is not None:
+        goal, navigate = None, None
         reply = _reminder_reply(reminder, now, lang, as_action)
     elif intent == "goal" and goal is not None:
+        reminder, navigate = None, None
         reply = _goal_reply(goal, lang)
+    elif intent == "navigate" and navigate is not None:
+        reminder, goal = None, None
+        reply = _navigate_reply(navigate, lang)
     else:
-        intent, reminder, goal, reply = "unknown", None, None, _unknown_reply(lang)
-    return ParseResponse(intent=intent, reminder=reminder, goal=goal, reply=reply, source=source)
+        intent, reminder, goal, navigate, reply = "unknown", None, None, None, _unknown_reply(lang)
+    return ParseResponse(intent=intent, reminder=reminder, goal=goal, navigate=navigate, reply=reply, source=source)
 
 
 # ---------------------------------------------------------------------------
@@ -673,7 +898,9 @@ def _respond(
 RESPONSE_SCHEMA = {
     "type": "OBJECT",
     "properties": {
-        "intent": {"type": "STRING", "enum": ["reminder", "goal", "unknown"]},
+        "intent": {"type": "STRING", "enum": ["reminder", "goal", "navigate", "unknown"]},
+        "screen": {"type": "STRING", "enum": list(SCREENS), "nullable": True},
+        "query": {"type": "STRING", "nullable": True},
         "title": {"type": "STRING", "nullable": True},
         "remind_at": {"type": "STRING", "nullable": True},
         "repeat": {"type": "STRING", "enum": ["NONE", "DAILY", "WEEKLY"], "nullable": True},
@@ -689,7 +916,9 @@ class ModelOut(BaseModel):
 
     model_config = ConfigDict(extra="ignore")
 
-    intent: Literal["reminder", "goal", "unknown"]
+    intent: Literal["reminder", "goal", "navigate", "unknown"]
+    screen: str | None = None
+    query: str | None = None
     title: str | None = None
     remind_at: str | None = None
     repeat: str | None = None
@@ -707,7 +936,16 @@ The user's current local time is {now.isoformat()} ({_EN_WEEKDAYS[now.weekday()]
 Pick the intent:
 - "reminder": the user wants to be reminded of something. Set "title" to what to do (short, without the time words, at most 80 characters) and "remind_at" to the local date and time in ISO 8601 with the offset {offset}, for example {(now + timedelta(days=1)).replace(hour=19, minute=0, second=0, microsecond=0).isoformat()}. Set "repeat" to "DAILY" or "WEEKLY" only if the user says every day / every week, otherwise "NONE".
 - "goal": the user wants to start a goal or build a habit. Set "title" (at most 60 characters), "days" (how long the goal runs, 1 to 365; 30 if not said; a week is 7, a month is 30) and "habits" (up to 5 short daily habits, each at most 60 characters; if the goal itself is a daily action, use it as the single habit).
+- "navigate": the user wants to open a part of the app, or asks for something only a screen can do. Set "screen" to one of:
+  home, goals (list of goals), reminders (list of reminders), vault (private notes/diary), profile, news (daily news),
+  streak (streak history and rules), badges (achievements), find_friend (search a person by user ID),
+  settings (notifications, alarms, sound, theme/dark mode, language, Melo on Home, public profile/privacy, log out / sign out),
+  why_memo, change_password, delete_account, wallet (money, rewards, points, payouts), whatsapp_plan (WhatsApp reminder plan),
+  new_goal / new_reminder (wants to create one but gave no details at all), new_note (write a Vault note, diary entry or voice note),
+  goal (open one existing goal: put the words of its name in "query", e.g. "open my fitness goal" gives query "fitness").
+  Deleting the account, logging out, changing the password and anything about money or payments are ALWAYS "navigate", never anything else.
 - "unknown": anything else.
+If the user gives a title or a time for a reminder or goal, return the "reminder" or "goal" draft, even when it mentions a screen word ("remind me to change my password tomorrow at 9 am" is a reminder).
 
 Time rules:
 - A time said without a date that has already passed today means tomorrow at that time.
@@ -750,7 +988,7 @@ def _gemini_request(text: str, now: datetime, lang: Lang) -> dict:
         raise InvalidModelOutput("no JSON in the reply") from exc
 
 
-def validate_model_output(data: object, now: datetime, lang: Lang) -> ParseResponse:
+def validate_model_output(data: object, now: datetime, lang: Lang, text: str = "") -> ParseResponse:
     """Re-checks Gemini's answer; raises InvalidModelOutput if it can't be trusted."""
     try:
         out = ModelOut.model_validate(data)
@@ -759,6 +997,24 @@ def validate_model_output(data: object, now: datetime, lang: Lang) -> ParseRespo
 
     if out.intent == "unknown":
         return _respond("unknown", None, None, lang, "ai", now)
+
+    if out.intent == "navigate":
+        if out.screen not in SCREENS:
+            raise InvalidModelOutput("unknown screen")
+        query = None
+        screen = out.screen
+        if screen == "goal":
+            query = _cut(_clean_title(out.query or ""), QUERY_MAX) or None
+            if not query:
+                screen = "goals"
+        nav = NavigateDraft(screen=screen, query=query)
+        return _respond("navigate", None, None, lang, "ai", now, navigate=nav)
+
+    # Account and money requests only ever open their screen: a draft for one
+    # (unless clearly said as a reminder or goal) is not trusted.
+    found = navigation(text) if text else None
+    if found and found[1] and not (_STRONG_REMIND.search(text) or re.search(_GOAL_WORD, text, _FLAGS)):
+        raise InvalidModelOutput("risky request answered with a draft")
 
     if out.intent == "reminder":
         title = _capitalize(_cut(_clean_title(out.title or ""), REMINDER_TITLE_MAX))
@@ -788,7 +1044,7 @@ def parse(text: str, now: datetime, lang: Lang) -> ParseResponse:
     result: ParseResponse | None = None
     if config.GEMINI_API_KEY:
         try:
-            result = validate_model_output(_gemini_request(text, now, lang), now, lang)
+            result = validate_model_output(_gemini_request(text, now, lang), now, lang, text)
         except httpx.HTTPStatusError as exc:
             log.warning("assistant: Gemini HTTP %s, using rules", exc.response.status_code)
         except httpx.HTTPError as exc:
