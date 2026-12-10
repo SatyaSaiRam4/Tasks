@@ -401,12 +401,15 @@ export function RootNavigator() {
   const [active, setActive] = useState<TabKey>('HomeTab');
   // The news reader and Talk to Melo use the whole screen, so the tab bar steps aside while they're open.
   const [reading, setReading] = useState(false);
+  // "Hey Melo" pauses where the mic is already in use: Talk to Melo itself and a Vault note (voice recording).
+  const [micBusy, setMicBusy] = useState(false);
   // Talk to Melo's floating mic shows over the main tabs only (not over pushed screens).
   const [onTabs, setOnTabs] = useState(true);
   const syncRoute = () => {
     setActive(activeTab());
     const route = navigationRef.getCurrentRoute()?.name;
     setReading(route === 'NewsArticle' || route === 'TalkToMelo');
+    setMicBusy(route === 'TalkToMelo' || route === 'VaultEntry');
     const root = navigationRef.isReady() ? navigationRef.getRootState() : undefined;
     setOnTabs(root?.routes[root.index ?? 0]?.name === 'Main');
   };
@@ -416,7 +419,8 @@ export function RootNavigator() {
   // "Hey Melo" opens Talk to Melo just like the floating mic, when the user turned it on.
   const [wakeSetting] = useWakeSetting();
   const showBubble = Boolean(isAuthenticated && onTabs && !keyboardOpen && !showTour && !storyOpen);
-  useHeyMelo(showBubble && wakeSetting === 'on', () => {
+  // Like "Ok Google": always ready on every screen while Memo is open and signed in.
+  useHeyMelo(Boolean(isAuthenticated && !micBusy && !storyOpen) && wakeSetting === 'on', () => {
     if (navigationRef.isReady()) navigationRef.navigate('TalkToMelo', { autoStart: true });
   });
   const hasRail = Boolean(isAuthenticated && isDesktop);
