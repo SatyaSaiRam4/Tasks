@@ -56,6 +56,8 @@ import { TrackDetailScreen } from '../modules/routines/screens/TrackDetailScreen
 import { TrackEditorScreen } from '../modules/routines/screens/TrackEditorScreen';
 import { ConsistencyScreen } from '../modules/streaks/screens/ConsistencyScreen';
 import { AchievementsScreen } from '../modules/streaks/screens/AchievementsScreen';
+import { TalkToMeloScreen } from '../modules/assistant/TalkToMeloScreen';
+import { TalkBubble } from '../modules/assistant/TalkBubble';
 import { NewsScreen } from '../modules/news/screens/NewsScreen';
 import { NewsArticleScreen } from '../modules/news/screens/NewsArticleScreen';
 import { RemindersScreen } from '../modules/reminders/screens/RemindersScreen';
@@ -99,6 +101,8 @@ export type RootStackParamList = {
   Achievements: undefined;
   News: undefined;
   NewsArticle: { url: string; source: string };
+  /** Talk to Melo: add a goal or a reminder by voice. */
+  TalkToMelo: undefined;
   ReminderEditor: { reminderId?: string; date?: string } | undefined;
   VaultEntry: { entryId?: string; folder?: string } | undefined;
   Discover: undefined;
@@ -390,12 +394,20 @@ export function RootNavigator() {
   const { isDesktop } = useLayout();
   const keyboardOpen = useKeyboardOpen();
   const [active, setActive] = useState<TabKey>('HomeTab');
-  // The news reader uses the whole screen, so the tab bar steps aside while it's open.
+  // The news reader and Talk to Melo use the whole screen, so the tab bar steps aside while they're open.
   const [reading, setReading] = useState(false);
+  // Talk to Melo's floating mic shows over the main tabs only (not over pushed screens).
+  const [onTabs, setOnTabs] = useState(true);
   const syncRoute = () => {
     setActive(activeTab());
-    setReading(navigationRef.getCurrentRoute()?.name === 'NewsArticle');
+    const route = navigationRef.getCurrentRoute()?.name;
+    setReading(route === 'NewsArticle' || route === 'TalkToMelo');
+    const root = navigationRef.isReady() ? navigationRef.getRootState() : undefined;
+    setOnTabs(root?.routes[root.index ?? 0]?.name === 'Main');
   };
+  const openTalk = useCallback(() => {
+    if (navigationRef.isReady()) navigationRef.navigate('TalkToMelo');
+  }, []);
   const hasRail = Boolean(isAuthenticated && isDesktop);
 
   // Back to the tabs (popping any pushed screens), then to the chosen tab.
@@ -423,6 +435,7 @@ export function RootNavigator() {
           <RootStack.Screen name="Consistency" component={ConsistencyScreen} options={{ animation: 'slide_from_left' }} />
           <RootStack.Screen name="Achievements" component={AchievementsScreen} options={{ animation: 'slide_from_right' }} />
           <RootStack.Screen name="News" component={NewsScreen} options={{ animation: 'slide_from_right' }} />
+          <RootStack.Screen name="TalkToMelo" component={TalkToMeloScreen} options={{ animation: 'slide_from_bottom' }} />
           <RootStack.Screen name="NewsArticle" component={NewsArticleScreen} options={{ animation: 'slide_from_right' }} />
           <RootStack.Screen name="ReminderEditor" component={ReminderEditorScreen} options={{ animation: 'slide_from_bottom' }} />
           <RootStack.Screen name="VaultEntry" component={VaultEntryScreen} options={{ animation: 'slide_from_bottom' }} />
@@ -458,6 +471,7 @@ export function RootNavigator() {
             {isAuthenticated && !keyboardOpen && !reading ? <FloatingTabBar active={active} onPress={goToTab} /> : null}
           </>
           )}
+          {isAuthenticated && onTabs && !keyboardOpen && !showTour && !storyOpen ? <TalkBubble onPress={openTalk} /> : null}
         </SheetHost>
       </RailContext.Provider>
       {showTour ? <SatyaTour goToTab={goToTab} /> : null}

@@ -35,7 +35,13 @@
  * cheer, walk, think, shy, yawn, doze. It hears back 'loaded', 'nowebgl' or 'error'.
  *
  * Melo has no skeleton, so he moves as a whole puppet: an idle sway and
- * breath, and gestures made of turns, tilts, hops and squashes.
+ * breath, and gestures made of turns, tilts, hops and squashes. Only his
+ * arms are lifted out (meloArms.js) for listening:
+ * window.melo.setListening(true|false) makes him lean in and bend toward
+ * you, one hand cupped to his ear, nodding along as
+ * window.melo.setLevel(0..1) (how loud the user is) comes in; and
+ * window.melo.setTalking(true|false) keeps him talking (mouth and bounce)
+ * while the phone reads his answer aloud. Debug: ?listen=1, ?talk=1.
  */
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -45,6 +51,7 @@ import { createHatSpring, dressMelo } from './meloHat.js';
 import { addMouth } from './meloMouth.js';
 import { addFace, createFloaters } from './meloFace.js';
 import { createWeather } from './meloWeather.js';
+import { makeArms } from './meloArms.js';
 
 const params = new URLSearchParams(location.search);
 const reduced = params.get('motion') === 'reduced';
@@ -427,6 +434,11 @@ function start() {
   window.satya = { play: motion.play, now: motion.now };
   let paused = false;
   let poked = false;
+  // Listening to the user (0..1, eased in and out) and how loud they are.
+  let listening = params.get('listen') === '1';
+  let listen = listening ? 1 : 0;
+  let level = 0;
+  let talking = params.get('talk') === '1';
   // Set by ?hold (checking a pose in a browser): the moment to keep showing.
   let frozenAt = null;
   // The weather where the user is, faintly behind him.
@@ -446,6 +458,17 @@ function start() {
     },
     setMood: m => {
       if (MOODS.includes(m)) mood = m;
+    },
+    setListening: v => {
+      listening = Boolean(v);
+      if (listening) motion.now('');
+    },
+    setLevel: v => {
+      level = Math.max(0, Math.min(1, Number(v) || 0));
+    },
+    setTalking: v => {
+      talking = Boolean(v);
+      if (!talking) motion.now('');
     },
   };
   if (MOODS.includes(params.get('mood'))) mood = params.get('mood');
@@ -522,6 +545,16 @@ function start() {
           // No name if the font can't be read; Melo carries on.
         }
       }
+
+      // His arms, movable for the listening pose (after everything above has
+      // measured the robe and face, since it takes their sleeves and hands).
+      let arms = null;
+      try {
+        arms = makeArms(model);
+      } catch (e) {
+        arms = null;
+      }
+      let lastFrame = null;
 
       canvas.style.transitionDuration = reduced ? '0ms' : longIntro ? '1100ms' : '450ms';
       requestAnimationFrame(() => canvas.classList.add('ready'));
@@ -989,7 +1022,35 @@ function start() {
         const time = frozenAt !== null ? frozenAt : frameTime + timeShift;
         if (walker && !reduced && frozenAt === null) walker(time);
         if (walker && walker.state) footprints(time, ['walk', 'stroll', 'flee'].includes(walker.state.phase));
+        // While he talks (the phone reading his answer aloud), keep the talk gesture going.
+        if (talking && !listening && !motion.busy()) motion.play('talk');
         const p = motion.pose(time);
+        // Listening: eased in and out over about a third of a second.
+        const dt = lastFrame === null ? 0 : Math.min(0.1, (time - lastFrame) / 1000);
+        lastFrame = time;
+        listen += ((listening ? 1 : 0) - listen) * Math.min(1, dt * 7);
+        if (listen > 0.001) {
+          const l = ease(Math.min(1, listen));
+          const t = time / 1000;
+          // Leans toward his raised hand and bends forward to hear you,
+          // turning that ear a little toward you; nods gently as you speak.
+          p.roll = p.roll * (1 - l) + l * (-14 + 1.5 * Math.sin(t * 1.3));
+          p.pitch = p.pitch * (1 - l) + l * (10 + 6 * level * Math.abs(Math.sin(t * 7)));
+          p.yaw = p.yaw * (1 - l) + l * (20 + 3 * Math.sin(t * 0.8));
+          p.y = p.y * (1 - l) + l * (2 + 1.5 * level);
+          p.sy = p.sy * (1 - l) + l * (0.96 + 0.02 * Math.sin(t * 2));
+          p.sx = p.sx * (1 - l) + l * 1.02;
+          p.open *= 1 - l;
+          p.lids *= 1 - l;
+        }
+        if (arms) {
+          const l = ease(Math.min(1, listen));
+          const t = time / 1000;
+          // His right hand (on your left) comes up, cupped behind his ear;
+          // the other arm swings slightly back for balance.
+          arms.left.rotation.set(l * 0.35, 0, l * (-2.1 + 0.05 * Math.sin(t * 3)));
+          arms.right.rotation.set(0, l * 0.2, l * -0.2);
+        }
         // The entrance adds a pop-in scale, a nervous tremble, blush and big eyes.
         const ex = walker && walker.state ? walker.state : null;
         const pop = ex ? ex.pop : 1;

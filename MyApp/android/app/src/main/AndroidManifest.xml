@@ -21,6 +21,17 @@
          won't start anyway; removed so nothing unused is declared. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" tools:node="remove" />
 
+    <!-- Android 11+ only lets the app see the phone's speech recognizer and
+         text-to-speech engine when it says it uses them (Melo's voice helper). -->
+    <queries>
+      <intent>
+        <action android:name="android.speech.RecognitionService" />
+      </intent>
+      <intent>
+        <action android:name="android.intent.action.TTS_SERVICE" />
+      </intent>
+    </queries>
+
     <application
       android:name=".MainApplication"
       android:label="@string/app_name"

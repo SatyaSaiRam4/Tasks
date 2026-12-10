@@ -201,7 +201,7 @@ Section 2 – Data types:
 | Location → **Approximate location** | Yes | **Yes** (Open-Meteo) | Optional | App functionality (weather on Home) | No |
 | Photos and videos → **Photos** | Yes | No | Optional | App functionality (profile photo, Vault photos) | No |
 | Audio → **Voice or sound recordings** | Yes | No | Optional | App functionality (Vault voice notes) | No |
-| App activity → **Other user-generated content** | Yes | No | Required | App functionality (goals, daily habits, reminders and their notes, Vault notes, reports about profiles) | No |
+| App activity → **Other user-generated content** | Yes | **Yes** (Google Gemini: what the user says to Melo, as text) | Required | App functionality (goals, daily habits, reminders and their notes, Vault notes, reports about profiles; Talk to Melo) | No |
 | App activity → **Other actions** | Yes | No | Optional | App functionality (blocks, streak and badge progress) | No |
 | Messages → **Other in-app messages** | Yes | No | Optional | App functionality (a reminder's text sent on WhatsApp to the number that agreed) | No |
 
@@ -224,6 +224,10 @@ Why each answer:
   - Render keeps request logs (IP address, time, path; secrets masked) for security and rate limiting, for Render's log period **[MANUAL: check your Render plan's log retention]**.
   - They aren't used for analytics, ads or location, and the IP isn't stored in Memo's database.
   - Google's data types have no IP-address entry, and IP addresses used only to run and protect the service aren't declared as another type, so **no row** is added.
+- **Talk to Melo (voice, added 10 Dec 2026):** the phone's speech recognizer turns speech into text on the phone (Memo never receives audio). The text goes to Memo's server and on to **Google Gemini (free tier)** to understand it; it isn't stored or logged by Memo.
+  - **Gemini's free tier lets Google use submitted content to improve its products** (human review possible), so Google is *not* acting only as Memo's service provider: declare **Other user-generated content → Shared: Yes**, purpose App functionality, optional, and **Ephemeral: No** (Google may keep it).
+  - **[MANUAL]** If you move Gemini to a paid (billing-enabled) key, Google stops using the content for its products; then it's a service provider and this can go back to Shared: No.
+  - No new Audio row: no voice recording leaves the phone (the existing Audio row is for Vault voice notes).
 - **Not collected:** financial or payment info (no payment SDK in this build), health, contacts, calendar, files, messages, web history, device or advertising IDs, crash logs, diagnostics, precise location.
 
 Security practices shown on the listing: data encrypted in transit; users can request deletion. Don't tick an independent security review.
@@ -248,7 +252,7 @@ Choose **Alarm** (core functionality: the user sets alarm-style reminders for a 
 | Notifications (`POST_NOTIFICATIONS`) | To show reminders. If it's off, Memo says so after saving a reminder and in Settings, with a link |
 | Full-screen notifications (`USE_FULL_SCREEN_INTENT`) | Alarm reminders over the lock screen (declared above) |
 | Do Not Disturb access (`ACCESS_NOTIFICATION_POLICY`, added by the notification library) | Not requested from the user; alarm channels are marked to ring through Do Not Disturb where the user allows it |
-| Microphone | Only while recording a voice note in the Vault |
+| Microphone | Only while recording a voice note in the Vault, or while the user talks to Melo (Talk to Melo: the phone's speech recognizer turns it into text; no audio leaves the phone) |
 | Approximate location | Optional, shows the local weather on Home |
 | Run at startup (`RECEIVE_BOOT_COMPLETED`) | Re-schedules reminders after the phone restarts |
 | Vibrate, wake lock, foreground service, network state | Used by the notification library to ring and vibrate alarms and to check the connection |
@@ -262,7 +266,7 @@ Choose **Alarm** (core functionality: the user sets alarm-style reminders for a 
 3. **Testing → Internal testing** first (yourself), then **Closed testing**.
 4. **Production** when allowed (see the note below).
 
-**Release name:** `2.2 (2)` (first release was `2.1 (1)`)
+**Release name:** `2.2 (3)` (first release was `2.1 (1)`)
 
 **Release notes** (max 500):
 

@@ -3,6 +3,7 @@ from fastapi import APIRouter
 from app.modules.achievements.router import router as achievements_router
 from app.modules.actions.router import router as actions_router
 from app.modules.admin.router import router as admin_router
+from app.modules.assistant.router import router as assistant_router
 from app.modules.auth.router import router as auth_router
 from app.modules.dashboard.router import router as dashboard_router
 from app.modules.maintenance.router import router as maintenance_router
@@ -28,6 +29,7 @@ api_router.include_router(achievements_router)
 api_router.include_router(reminders_router)
 api_router.include_router(vault_router)
 api_router.include_router(news_router)
+api_router.include_router(assistant_router)
 api_router.include_router(wallet_router)
 api_router.include_router(whatsapp_router)
 api_router.include_router(subscriptions_router)

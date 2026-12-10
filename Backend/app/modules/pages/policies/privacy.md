@@ -1,6 +1,6 @@
 # Memo Privacy Policy
 
-Effective date: 8 December 2026
+Effective date: 10 December 2026
 
 Memo is an app for reminders, plans with daily tasks, streaks and a private PIN-locked Vault. It is developed and run by {{developer}} ("we"). This policy explains what information Memo collects, why, who helps us process it, how long it is kept and the choices you have. Questions or requests: {{contact}}.
 
@@ -25,11 +25,17 @@ Memo does not sell your data, does not show ads, and does not use advertising or
 ## Permissions on your phone
 
 - **Notifications and alarms:** used to show your reminders, including full-screen alarm-style reminders if you turn that on. Reminders are scheduled on your phone.
-- **Microphone:** used only while you record a voice note in the Vault.
+- **Microphone:** used only while you record a voice note in the Vault, or while you talk to Melo (see "Talk to Melo" below).
 - **Approximate location (optional):** used to show the local weather on the Home screen. Your phone's rough (city-level) location is sent, rounded to about 1 km, from your phone directly to the weather service Open-Meteo, and your phone's built-in location service (which may use Google) turns it into a city name. Your location is **never** sent to or stored on Memo's servers.
 - **Photos:** you choose photos with the phone's photo picker; only the photos you pick are uploaded, made smaller first.
 
 You can turn off any of these in your phone's settings. Memo keeps working without them; only the matching feature stops.
+
+## Talk to Melo (voice)
+
+You can add a goal or a reminder by talking to Melo. While you talk, your phone's own speech recognition (on most phones, Google's) turns your voice into text; Memo does not record or keep your voice. The text is sent to Memo's servers to work out the goal or reminder, and from there to **Google's Gemini service**, which helps understand it. Memo does not keep the text: it is used for that one request and not stored or logged (only its length and whether it was understood). Nothing is saved until you tap "Add it", and then only the goal or reminder itself, like one you type.
+
+Memo uses Gemini's free service. Under Google's terms for it, **Google may keep what is sent and use it to improve its products, and people at Google may read it**. So please don't say anything private or sensitive (passwords, health or money details) to Melo; type those reminders instead. If Gemini is unavailable, Memo's own server understands simple sentences without it. Talking to Melo is optional: everything can still be typed.
 
 ## What we use information for
 
@@ -58,6 +64,7 @@ These companies process data only to provide their service to Memo:
 - **MSG91**, which sends Memo's WhatsApp messages through WhatsApp (Meta) and passes replies back to Memo.
 - **An email delivery provider** (Brevo, Resend or an email server, depending on configuration), which delivers sign-in and account emails.
 - **Google**, if you choose to sign in with Google.
+- **Google (Gemini)**, when you talk to Melo: the text of what you said, to understand it. Unlike the companies above, Google may also use it to improve its own products (see "Talk to Melo").
 - **Open-Meteo**, which returns the weather for the approximate location your phone sends it.
 
 We share information otherwise only if the law requires it, or to protect the safety of people or the service. Read more about each provider in our [third-party services list](/privacy#third-party-services).
