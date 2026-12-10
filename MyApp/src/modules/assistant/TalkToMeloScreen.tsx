@@ -61,8 +61,8 @@ const COPY = {
   },
 };
 
-/** Listening errors worth one quiet retry when Melo was called by voice. */
-const RETRY: Extract<VoiceEvent, { type: 'error' }>['code'][] = ['no-speech', 'no-match', 'busy'];
+/** Nothing (clear) was said: Melo goes back to waiting for "Hey Melo", like "Ok Google". */
+const SILENT: Extract<VoiceEvent, { type: 'error' }>['code'][] = ['no-speech', 'no-match'];
 
 /**
  * Talk to Melo: say what you need and Melo opens it. Reminders, goals,
@@ -70,7 +70,10 @@ const RETRY: Extract<VoiceEvent, { type: 'error' }>['code'][] = ['no-speech', 'n
  * (nothing is saved until the user taps Save there); any other place in
  * the app just opens ("change my password"). Risky ones like delete
  * account only open; the user confirms there. Opened by the floating mic or
- * by saying "Hey Melo"; then he starts listening at once, hands-free.
+ * by saying "Hey Melo", and works like "Ok Google": he listens at once (no
+ * tap), and if nothing is said he closes by himself after a few seconds and
+ * goes back to waiting for "Hey Melo". If he didn't understand, he says so
+ * and listens once more.
  *
  * Fast on purpose: plain "open X" asks are matched on the phone (no server
  * call), listening starts before Melo's 3D page has loaded (the page loads
@@ -91,16 +94,16 @@ export function TalkToMeloScreen() {
   const [lang, setLang] = useState<VoiceLang>('en');
   const [phase, setPhase] = useState<Phase>('idle');
   const [heard, setHeard] = useState('');
-  const [message, setMessage] = useState(autoStart ? COPY.en.yes : COPY.en.hello);
+  const [message, setMessage] = useState(COPY.en.yes);
   const [ready, setReady] = useState(false);
   const [showMelo, setShowMelo] = useState(false);
   const web = useRef<React.ComponentRef<typeof WebView>>(null);
   const phaseRef = useRef<Phase>('idle');
   const langRef = useRef<VoiceLang>('en');
   const lastLevel = useRef(0);
-  // Called by voice: no taps needed, so a missed word gets one quiet retry.
-  const handsFree = useRef(autoStart);
+  // One more try after "I didn't get that"; a busy mic gets a couple of quick retries.
   const retries = useRef(0);
+  const busyRetries = useRef(0);
   // Leaving for the screen Melo opened: his answer keeps playing.
   const leaving = useRef(false);
   const [parse] = useParseSpeechMutation();
@@ -141,8 +144,8 @@ export function TalkToMeloScreen() {
         if (v === 'te' || v === 'en') {
           setLang(v);
           langRef.current = v;
-          if (phaseRef.current === 'idle') setMessage(COPY[v].hello);
-          else if (phaseRef.current === 'listening') setMessage(COPY[v].yes);
+          if (phaseRef.current === 'listening') setMessage(COPY[v].yes);
+          else if (phaseRef.current === 'idle') setMessage(COPY[v].hello);
         }
       })
       .catch(() => undefined);
@@ -185,9 +188,9 @@ export function TalkToMeloScreen() {
       if (result.intent === 'unknown' || (result.intent === 'navigate' && !result.navigate)) {
         go('idle');
         await say(result.reply);
-        if (handsFree.current && retries.current < 1) {
+        if (retries.current < 1) {
           retries.current += 1;
-          startListening(true);
+          startListening();
         }
         return;
       }
@@ -213,9 +216,13 @@ export function TalkToMeloScreen() {
       } catch {
         go('idle');
         await say(COPY[langRef.current].parseFailed);
+        if (retries.current < 1) {
+          retries.current += 1;
+          startListening();
+        }
       }
     },
-    [act, melo, parse, say],
+    [act, melo, parse, say, startListening],
   );
 
   // What the phone hears.
@@ -238,10 +245,12 @@ export function TalkToMeloScreen() {
           melo('window.melo.setListening(false);');
           if (phaseRef.current !== 'listening') return;
           go('idle');
-          if (handsFree.current && retries.current < 2 && RETRY.includes(event.code)) {
-            // Called by voice, so try again rather than waiting for a tap.
-            retries.current += 1;
-            setTimeout(() => startListening(true), event.code === 'busy' ? 300 : 0);
+          if (SILENT.includes(event.code)) {
+            // Nothing said: close quietly; "Hey Melo" is ready again.
+            if (navigation.isFocused()) navigation.goBack();
+          } else if (event.code === 'busy' && busyRetries.current < 2) {
+            busyRetries.current += 1;
+            setTimeout(() => startListening(true), 300);
           } else {
             say(voiceErrorText(event.code, langRef.current));
           }
@@ -250,7 +259,7 @@ export function TalkToMeloScreen() {
           go('idle');
         }
       }),
-    [melo, say, startListening, understand],
+    [melo, navigation, say, startListening, understand],
   );
 
   // Never leave the microphone on after leaving (his answer may finish over the next screen).
@@ -262,13 +271,20 @@ export function TalkToMeloScreen() {
     [],
   );
 
-  // Called with "Hey Melo": listen straight away, no tap needed.
-  const woke = useRef(false);
+  const askWake = wakeSupported && wakeSetting === 'unset' && !autoStart;
+
+  // The first time, he asks about "Hey Melo" before listening.
   useEffect(() => {
-    if (!autoStart || woke.current) return;
-    woke.current = true;
+    if (askWake && phaseRef.current === 'idle') setMessage(COPY[langRef.current].wakeAsk);
+  }, [askWake]);
+
+  // Listen straight away, however he was opened (once the "Hey Melo" question is out of the way).
+  const started = useRef(false);
+  useEffect(() => {
+    if (started.current || wakeSetting === null || askWake) return;
+    started.current = true;
     startListening(true);
-  }, [autoStart, startListening]);
+  }, [askWake, wakeSetting, startListening]);
 
   // The mic button breathes while he listens.
   useEffect(() => {
@@ -291,14 +307,16 @@ export function TalkToMeloScreen() {
     startListening();
   };
 
-  const askWake = wakeSupported && wakeSetting === 'unset' && !autoStart;
   const answerWake = async (yes: boolean) => {
     if (yes && !(await voice.askMic())) {
       say(voiceErrorText('permission', langRef.current));
       return;
     }
     setWakeSetting(yes ? 'on' : 'off');
-    say(COPY[langRef.current][yes ? 'wakeOn' : 'wakeOff']);
+    await say(COPY[langRef.current][yes ? 'wakeOn' : 'wakeOff']);
+    // Then on to what they opened him for.
+    started.current = true;
+    startListening();
   };
 
   const listening = phase === 'listening';

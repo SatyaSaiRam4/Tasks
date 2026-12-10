@@ -37,7 +37,7 @@ You can add a goal or a reminder by talking to Melo, or ask him to open a place 
 
 Memo uses Gemini's free service. Under Google's terms for it, **Google may keep what is sent and use it to improve its products, and people at Google may read it**. So please don't say anything private or sensitive (passwords, health or money details) to Melo; type those reminders instead. If Gemini is unavailable, Memo's own server understands simple sentences without it. Talking to Melo is optional: everything can still be typed.
 
-**"Hey Melo".** If you say yes when Melo asks (or turn it on in Settings → Melo), you can call him by saying "Hey Melo". To hear his name, Memo listens with a small speech model that runs entirely on your phone, only while Memo is open on its main screens; it stops whenever Memo is in the background. That listening is never recorded, kept or sent anywhere. Only after you call him does Talk to Melo start, as described above. You can turn it off at any time in Settings.
+**"Hey Melo".** If you say yes when Melo asks (or turn it on in Settings → Melo), you can call him by saying "Hey Melo". To hear his name, Memo listens with a small speech model that runs entirely on your phone, on any screen while Memo is open (it pauses while you record a voice note), and it stops whenever Memo is in the background. That listening is never recorded, kept or sent anywhere. Only after you call him does Talk to Melo start, as described above. You can turn it off at any time in Settings.
 
 ## What we use information for
 
