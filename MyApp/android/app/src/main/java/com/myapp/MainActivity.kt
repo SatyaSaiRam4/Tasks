@@ -1,11 +1,22 @@
 package com.myapp
 
+import android.os.Bundle
 import com.facebook.react.ReactActivity
 import com.facebook.react.ReactActivityDelegate
 import com.facebook.react.defaults.DefaultNewArchitectureEntryPoint.fabricEnabled
 import com.facebook.react.defaults.DefaultReactActivityDelegate
 
 class MainActivity : ReactActivity() {
+
+  /**
+   * Android rebuilds the screen after some setting changes (font size, display
+   * size, language) or after closing the app in the background. Navigation
+   * (react-native-screens) can't restore its old screens, so they must not be
+   * passed back in, or the app crashes on reopening. React draws them afresh.
+   */
+  override fun onCreate(savedInstanceState: Bundle?) {
+    super.onCreate(null)
+  }
 
   /**
    * Returns the name of the main component registered from JavaScript. This is used to schedule
