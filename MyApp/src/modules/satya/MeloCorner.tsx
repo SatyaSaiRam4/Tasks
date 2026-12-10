@@ -9,6 +9,9 @@ import { useWeather, weatherCare, weatherLabel } from './weather';
 
 const MODEL_PAGE = 'file:///android_asset/web/satya/index.html';
 const STAGE_HEIGHT = 190;
+/** Below this there's no room for Melo and his speech bubble: Home leaves him out. */
+export const MELO_MIN_HEIGHT = 90;
+export const MELO_MAX_HEIGHT = STAGE_HEIGHT;
 const BUBBLE_WIDTH = 220;
 
 type Phase = 'loading' | 'ready' | 'off';
@@ -43,7 +46,7 @@ type StageEvent = { type: 'stop'; kind?: 'tip' | 'shy'; x: number; y: number } |
  * the background or it fails to load, it's loaded again (3 tries, and again
  * each time Home comes back), so he doesn't just vanish.
  */
-export function MeloCorner({ tip, mood }: { tip: string; mood: MeloMood }) {
+export function MeloCorner({ tip, mood, height = STAGE_HEIGHT }: { tip: string; mood: MeloMood; /** Shorter on small phones, so Home fits the screen. */ height?: number }) {
   // Melo's show (the ball, the stroll, the peeking) is the heart of Home, so
   // it plays even with Memo's own Reduced motion on; only the phone's system
   // Remove animations setting makes him stand still.
@@ -134,10 +137,10 @@ export function MeloCorner({ tip, mood }: { tip: string; mood: MeloMood }) {
   // Keep the bubble on screen, centred over his head where possible.
   const left = spot ? Math.max(0, Math.min(width - BUBBLE_WIDTH, spot.x * width - BUBBLE_WIDTH / 2)) : 0;
   const tail = spot ? Math.max(16, Math.min(BUBBLE_WIDTH - 16, spot.x * width - left)) : BUBBLE_WIDTH / 2;
-  const bottom = spot ? (1 - spot.y) * STAGE_HEIGHT + spacing.xs : 0;
+  const bottom = spot ? (1 - spot.y) * height + spacing.xs : 0;
 
   return (
-    <View style={styles.stage} onLayout={(e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width)}>
+    <View style={[styles.stage, { height }]} onLayout={(e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width)}>
       <WebView
         key={attempt}
         ref={web}
@@ -195,7 +198,6 @@ export function MeloCorner({ tip, mood }: { tip: string; mood: MeloMood }) {
 
 const styles = StyleSheet.create({
   stage: {
-    height: STAGE_HEIGHT,
     marginTop: spacing.md,
   },
   web: {

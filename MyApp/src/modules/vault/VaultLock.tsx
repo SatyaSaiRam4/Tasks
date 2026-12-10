@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { MAX_FONT_SCALE } from '../../app/react-native';
 import { colors, font, spacing, type as t } from '../../theme';
 import { PinPad } from '../../components/PinPad';
 import { RealIcon } from '../../components/RealIcon';
@@ -22,6 +23,10 @@ export function VaultLock({ status, onLockedRefresh }: { status: VaultStatus; on
   const lockedUntil = status.locked_until ? new Date(status.locked_until).getTime() : 0;
   const [now, setNow] = useState(Date.now());
   const lockedOut = lockedUntil > now;
+  // The whole lock (picture, words, keypad) should fit above the tab bar
+  // without scrolling; on shorter phones everything tightens up a little.
+  const { height, fontScale } = useWindowDimensions();
+  const compact = height / Math.min(Math.max(fontScale, 1), MAX_FONT_SCALE) < 860;
 
   useEffect(() => {
     if (!lockedOut) return;
@@ -82,19 +87,19 @@ export function VaultLock({ status, onLockedRefresh }: { status: VaultStatus; on
 
   return (
     <FadeIn style={styles.root}>
-      <View style={styles.lockArt}>
-        <RealIcon name="lock" size={88} />
+      <View style={[styles.lockArt, compact && styles.lockArtCompact]}>
+        <RealIcon name="lock" size={compact ? 60 : 88} />
       </View>
       <Text style={[t.title, styles.center]}>{title}</Text>
-      <Text style={[t.body, styles.subtitle]}>{subtitle}</Text>
-      <View style={styles.messageSlot}>
+      <Text style={[t.body, styles.subtitle, !status.has_pin && styles.subtitleSetup]}>{subtitle}</Text>
+      <View style={[styles.messageSlot, compact && styles.messageSlotCompact]}>
         {message ? (
           <Text style={styles.message} accessibilityLiveRegion="assertive">
             {message}
           </Text>
         ) : null}
       </View>
-      <PinPad value={pin} onChange={setPin} length={PIN_LENGTH} errorKey={errorKey} disabled={lockedOut || settingUp || unlocking} />
+      <PinPad value={pin} onChange={setPin} length={PIN_LENGTH} errorKey={errorKey} disabled={lockedOut || settingUp || unlocking} keySize={compact ? 58 : 66} />
       {status.has_pin ? (
         <Pressable onPress={() => setForgot(true)} hitSlop={10} style={styles.forgot} accessibilityRole="button">
           <Text style={styles.forgotText}>Forgot PIN?</Text>
@@ -121,6 +126,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  lockArtCompact: {
+    height: 72,
+  },
   center: {
     textAlign: 'center',
   },
@@ -129,13 +137,18 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
     marginTop: spacing.sm,
     paddingHorizontal: spacing.lg,
-    // Room for the longest (3-line) message, so the keypad never shifts
-    // between "Create" and "Confirm" and a thumb doesn't land between keys.
+  },
+  // Room for the longest (3-line) setup message, so the keypad never shifts
+  // between "Create" and "Confirm" and a thumb doesn't land between keys.
+  subtitleSetup: {
     minHeight: 22 * 3,
   },
   messageSlot: {
     minHeight: 40,
     justifyContent: 'center',
+  },
+  messageSlotCompact: {
+    minHeight: 30,
   },
   forgot: {
     alignSelf: 'center',

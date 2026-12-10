@@ -25,7 +25,7 @@ import { useListTracksQuery, type Track } from '../../routines/routinesApi';
 import { categoryColor } from '../../routines/components';
 import { BadgeStrip, useBadges } from '../../streaks/Tiers';
 import { hasQueuedForHome, subscribeHomeQueue, takeQueuedForHome } from '../../streaks/homeQueue';
-import { MeloCorner } from '../../satya/MeloCorner';
+import { MELO_MAX_HEIGHT, MELO_MIN_HEIGHT, MeloCorner } from '../../satya/MeloCorner';
 import { NewsTicker } from '../../news/NewsTicker';
 import { meloMood, satyaMessage } from '../../satya/messages';
 import { useAppSelector } from '../../../app/hooks';
@@ -51,8 +51,14 @@ export function DashboardScreen() {
   const tracks = useListTracksQuery();
   // Two goal tiles side by side need about 360dp at normal text size; on
   // narrower phones, or with the system font turned up, each gets its own row.
-  const { width, fontScale } = useWindowDimensions();
+  const { width, height, fontScale } = useWindowDimensions();
   const oneColumn = width / Math.min(Math.max(fontScale, 1), MAX_FONT_SCALE) < 360;
+  // Home should fit the screen without scrolling. On shorter phones (or with
+  // big system text) the streak card tightens up, and Melo takes only the
+  // room that's left under the cards, or stays out if there isn't enough.
+  const compact = height / Math.min(Math.max(fontScale, 1), MAX_FONT_SCALE) < 820;
+  const [meloRoom, setMeloRoom] = useState(0);
+  const meloHeight = Math.min(MELO_MAX_HEIGHT, meloRoom - spacing.md);
   const { celebrate } = useCelebration();
   const best = data?.streak.best_streak;
   const meloOnHome = useAppSelector(s => s.preferences.satyaEnabled);
@@ -173,6 +179,7 @@ export function DashboardScreen() {
 
       <FadeIn>
         <StreakHero
+          compact={compact}
           count={streak.current_streak}
           best={streak.best_streak}
           today={streak.today.plans_done}
@@ -218,8 +225,10 @@ export function DashboardScreen() {
 
       {/* Melo's corner: he lives at the bottom of Home (off in Settings → Melo on Home). */}
       {meloOnHome && !firstTour ? (
-        <FadeIn index={3}>
-          <MeloCorner tip={satyaMessage(data)} mood={meloMood(data)} />
+        <FadeIn index={3} style={styles.meloRoom}>
+          <View style={styles.meloRoom} onLayout={e => setMeloRoom(Math.floor(e.nativeEvent.layout.height))}>
+            {meloHeight >= MELO_MIN_HEIGHT ? <MeloCorner tip={satyaMessage(data)} mood={meloMood(data)} height={meloHeight} /> : null}
+          </View>
         </FadeIn>
       ) : null}
     </Screen>
@@ -240,6 +249,7 @@ function streakHint(best: number, goals: number, due: number, done: number): str
 
 /** The streak card: today's points, the animated flame with the total, the best; then the wallet hint (while rewards are on). */
 function StreakHero({
+  compact,
   count,
   best,
   today,
@@ -250,6 +260,7 @@ function StreakHero({
   reveal,
   onRevealed,
 }: {
+  compact: boolean;
   count: number;
   best: number;
   today: number;
@@ -261,16 +272,16 @@ function StreakHero({
   onRevealed: (index: number) => void;
 }) {
   return (
-    <Card tone="hero" onPress={onPress} contentStyle={styles.streak} accessibilityLabel={`Streak ${count}. Today plus ${today}. Best ${best}.${hint ? ` ${hint}.` : ''} Open streak history.`}>
+    <Card tone="hero" onPress={onPress} contentStyle={[styles.streak, compact && styles.streakCompact]} accessibilityLabel={`Streak ${count}. Today plus ${today}. Best ${best}.${hint ? ` ${hint}.` : ''} Open streak history.`}>
       <Glow color={brand.ember} size={280} intensity={0.18} style={styles.streakGlow} />
       <View style={styles.streakRow}>
-        <Stat label="Today" value={`+${today}`} />
+        <Stat label="Today" value={`+${today}`} compact={compact} />
         <View style={styles.streakCenter}>
-          <Flame lit={lit} />
-          <AnimatedNumber value={count} style={styles.count} />
+          <Flame lit={lit} small={compact} />
+          <AnimatedNumber value={count} style={[styles.count, compact && styles.countCompact]} />
           <Text style={styles.streakLabel}>Streak</Text>
         </View>
-        <Stat label="Best" value={String(best)} />
+        <Stat label="Best" value={String(best)} compact={compact} />
       </View>
       {hint ? (
         <Text style={styles.hint} maxFontSizeMultiplier={1.15}>
@@ -278,7 +289,7 @@ function StreakHero({
         </Text>
       ) : null}
       <View style={styles.badges}>
-        <BadgeStrip best={best} size={28} labels="hero" reveal={reveal} onRevealed={onRevealed} />
+        <BadgeStrip best={best} size={28} labels={compact ? undefined : 'hero'} reveal={reveal} onRevealed={onRevealed} />
       </View>
       {REWARDS_ENABLED ? (
         <Pressable onPress={onWallet} style={({ pressed }) => [styles.quote, pressed && styles.pressed]} accessibilityRole="button" accessibilityLabel="Earn money with streaks. Open Wallet.">
@@ -291,9 +302,9 @@ function StreakHero({
   );
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
+function Stat({ label, value, compact }: { label: string; value: string; compact: boolean }) {
   return (
-    <View style={styles.stat}>
+    <View style={[styles.stat, compact && styles.statCompact]}>
       <Text style={styles.statValue}>{value}</Text>
       <Text style={styles.statLabel}>{label}</Text>
     </View>
@@ -304,7 +315,7 @@ function Stat({ label, value }: { label: string; value: string }) {
  * A living flame: it flickers and sways, its glow breathes, and embers drift
  * up from it. Brighter once a goal is done for today.
  */
-function Flame({ lit }: { lit: boolean }) {
+function Flame({ lit, small }: { lit: boolean; small?: boolean }) {
   const flicker = useLoop(700);
   const sway = useLoop(2300);
   const breathe = useLoop(3200);
@@ -313,7 +324,7 @@ function Flame({ lit }: { lit: boolean }) {
   const rotate = sway.interpolate({ inputRange: [0, 1], outputRange: ['-4deg', '4deg'] });
   const glow = breathe.interpolate({ inputRange: [0, 1], outputRange: [0.85, 1.2] });
   return (
-    <View style={styles.flame}>
+    <View style={[styles.flame, small && styles.flameSmall]}>
       <Animated.View style={[styles.flameGlow, { transform: [{ scale: glow }] }]}>
         <Glow color={brand.ember} size={130} intensity={lit ? 0.75 : 0.4} />
       </Animated.View>
@@ -471,6 +482,26 @@ const styles = StyleSheet.create({
     paddingTop: spacing.lg,
     paddingBottom: spacing.md,
     paddingHorizontal: spacing.lg,
+  },
+  // Shorter phones: the same card, about 60 dp shorter (badge names are left
+  // out too; tapping a badge still shows its name).
+  streakCompact: {
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.sm,
+  },
+  statCompact: {
+    marginTop: spacing.sm,
+  },
+  countCompact: {
+    fontSize: 42,
+    lineHeight: 46,
+  },
+  flameSmall: {
+    transform: [{ scale: 0.62 }],
+    marginVertical: -16,
+  },
+  meloRoom: {
+    flex: 1,
   },
   streakGlow: {
     position: 'absolute',

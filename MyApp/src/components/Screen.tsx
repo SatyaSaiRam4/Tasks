@@ -1,7 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { Animated, Keyboard, RefreshControl, ScrollView, StyleSheet, TextInput, View, type ScrollViewProps, type ViewStyle } from 'react-native';
-import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
-import { colors, CONTENT_MAX_WIDTH, spacing, WIDE_CONTENT_MAX_WIDTH } from '../theme';
+import { SafeAreaView, useSafeAreaInsets, type Edge } from 'react-native-safe-area-context';
+import { colors, CONTENT_MAX_WIDTH, spacing, TAB_BAR_HEIGHT, WIDE_CONTENT_MAX_WIDTH } from '../theme';
 import { useLayout } from '../hooks/useLayout';
 import { Backdrop } from '../layouts/Backdrop';
 import { OfflineBanner } from './OfflineBanner';
@@ -112,6 +112,11 @@ export function Screen({
   scrollRef,
 }: ScreenProps) {
   const { gutter, hasRail } = useLayout();
+  const insets = useSafeAreaInsets();
+  // Room under the content for the floating tab bar (its height, the space
+  // under it and a small gap), so a screen that fits doesn't scroll. It used
+  // to be a flat 150, which made short screens scroll on every phone.
+  const bottomRoom = hasRail ? spacing.xl : TAB_BAR_HEIGHT + Math.max(insets.bottom, spacing.md) + spacing.md - (edges.includes('bottom') ? insets.bottom : 0);
   const ownRef = useRef<React.ComponentRef<typeof ScrollView> | null>(null);
   const scroller = scrollRef ?? ownRef;
   const { keyboard, onFieldFocus, onScroll } = useKeyboardReveal(scroller);
@@ -150,7 +155,7 @@ export function Screen({
         <ScrollView
           ref={scroller}
           style={styles.fill}
-          contentContainerStyle={[styles.scrollContent, ...inner, keyboard > 0 && { paddingBottom: 150 + keyboard }]}
+          contentContainerStyle={[styles.scrollContent, { paddingBottom: bottomRoom }, ...inner, keyboard > 0 && { paddingBottom: 150 + keyboard }]}
           onScroll={onScroll}
           scrollEventThrottle={32}
           keyboardShouldPersistTaps={keyboardShouldPersistTaps}
@@ -188,7 +193,6 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     flexGrow: 1,
-    paddingBottom: 150,
   },
   railContent: {
     paddingTop: spacing.lg,

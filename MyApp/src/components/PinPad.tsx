@@ -13,12 +13,15 @@ export function PinPad({
   length,
   errorKey,
   disabled,
+  keySize = 66,
 }: {
   value: string;
   onChange: (next: string) => void;
   length: number;
   errorKey?: number;
   disabled?: boolean;
+  /** Smaller keys on short phones, so the whole pad fits above the tab bar. */
+  keySize?: number;
 }) {
   const { reduced } = useMotion();
   const shake = useRef(new Animated.Value(0)).current;
@@ -37,6 +40,7 @@ export function PinPad({
     else if (key && value.length < length) onChange(value + key);
   };
 
+  const sized = { width: keySize, height: keySize, borderRadius: keySize / 2 };
   return (
     <View>
       <Animated.View
@@ -47,10 +51,11 @@ export function PinPad({
           <View key={i} style={[styles.dot, i < value.length && styles.dotFilled]} />
         ))}
       </Animated.View>
-      <View style={styles.pad}>
+      {/* Exactly three keys a row, whatever their size. */}
+      <View style={[styles.pad, { width: keySize * 3 + spacing.xl * 2 }]}>
         {KEYS.map((key, i) =>
           key === '' ? (
-            <View key={i} style={styles.key} />
+            <View key={i} style={[styles.key, sized]} />
           ) : (
             <Pressable
               key={i}
@@ -58,7 +63,7 @@ export function PinPad({
               disabled={disabled}
               accessibilityRole="button"
               accessibilityLabel={key === 'del' ? 'Delete' : key}
-              style={({ pressed }) => [styles.key, styles.keySurface, pressed && styles.keyPressed]}
+              style={({ pressed }) => [styles.key, styles.keySurface, sized, pressed && styles.keyPressed]}
             >
               {key === 'del' ? (
                 <Icon name="chevron-left" size={22} color={colors.textSecondary} />
@@ -98,7 +103,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     columnGap: spacing.xl,
     rowGap: spacing.sm + 2,
-    maxWidth: 300,
     alignSelf: 'center',
   },
   key: {
@@ -108,7 +112,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   keySurface: {
-    borderRadius: 33,
     backgroundColor: colors.glassStrong,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.borderStrong,

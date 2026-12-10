@@ -273,6 +273,15 @@ CLEANUP_AFTER_DAYS = int(os.getenv("CLEANUP_AFTER_DAYS", "7"))
 # Vault notes in the bin are deleted for good this many days after deletion.
 VAULT_BIN_DAYS = int(os.getenv("VAULT_BIN_DAYS", "30"))
 
+# ---------------------------------------------------------------------------
+# Voice assistant (POST /api/v1/assistant/parse). With GEMINI_API_KEY set the
+# spoken text is understood by Google's Gemini API; without it (or when Gemini
+# fails) a built-in rules parser is used. The key is sent only as a header and
+# is never logged. Never commit a real value.
+# ---------------------------------------------------------------------------
+GEMINI_API_KEY: str | None = os.getenv("GEMINI_API_KEY", "").strip() or None
+GEMINI_MODEL: str = os.getenv("GEMINI_MODEL", "").strip() or "gemini-2.5-flash"
+
 # Limits on what one account can create.
 MAX_ACTIVE_PLANS = 10
 MAX_TASKS_PER_PLAN = 15
