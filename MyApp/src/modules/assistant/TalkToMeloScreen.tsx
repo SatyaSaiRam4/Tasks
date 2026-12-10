@@ -127,6 +127,18 @@ export function TalkToMeloScreen() {
     [melo],
   );
 
+  /** Back to where the user was; "Hey Melo" is ready again there. Never left waiting for a tap. */
+  const close = useCallback(() => {
+    if (navigation.isFocused()) navigation.goBack();
+  }, [navigation]);
+  const sayAndClose = useCallback(
+    async (text: string) => {
+      await say(text);
+      close();
+    },
+    [close, say],
+  );
+
   // Melo's 3D page is heavy: load it once the screen has finished sliding in.
   useEffect(() => {
     const show = () => setShowMelo(true);
@@ -165,11 +177,11 @@ export function TalkToMeloScreen() {
         return;
       }
       if (!voice.supported || !(await voice.isAvailable())) {
-        say(voiceErrorText('unavailable', langRef.current));
+        sayAndClose(voiceErrorText('unavailable', langRef.current));
         return;
       }
       if (!(await voice.askMic())) {
-        say(voiceErrorText('permission', langRef.current));
+        sayAndClose(voiceErrorText('permission', langRef.current));
         return;
       }
       voice.stopSpeaking();
@@ -179,7 +191,7 @@ export function TalkToMeloScreen() {
       go('listening');
       voice.start(langRef.current);
     },
-    [melo, say],
+    [melo, sayAndClose],
   );
 
   /** Acts on what Melo understood: opens the screen (filled in), or asks again. */
@@ -191,7 +203,7 @@ export function TalkToMeloScreen() {
         if (retries.current < 1) {
           retries.current += 1;
           startListening();
-        }
+        } else close();
         return;
       }
       leaving.current = true;
@@ -200,7 +212,7 @@ export function TalkToMeloScreen() {
       const reply = outcome === 'no-goal' ? COPY[l].noGoal : result.intent === 'reminder' ? COPY[l].filled.reminder : result.intent === 'goal' ? COPY[l].filled.goal : result.reply;
       voice.speak(reply, l);
     },
-    [navigation, say, startListening],
+    [close, navigation, say, startListening],
   );
 
   const understand = useCallback(
@@ -219,10 +231,10 @@ export function TalkToMeloScreen() {
         if (retries.current < 1) {
           retries.current += 1;
           startListening();
-        }
+        } else close();
       }
     },
-    [act, melo, parse, say, startListening],
+    [act, close, melo, parse, say, startListening],
   );
 
   // What the phone hears.
@@ -247,19 +259,22 @@ export function TalkToMeloScreen() {
           go('idle');
           if (SILENT.includes(event.code)) {
             // Nothing said: close quietly; "Hey Melo" is ready again.
-            if (navigation.isFocused()) navigation.goBack();
+            close();
           } else if (event.code === 'busy' && busyRetries.current < 2) {
             busyRetries.current += 1;
             setTimeout(() => startListening(true), 300);
           } else {
-            say(voiceErrorText(event.code, langRef.current));
+            // No internet, no mic permission, language missing…: say why, then close.
+            sayAndClose(voiceErrorText(event.code, langRef.current));
           }
         } else if (event.type === 'end' && phaseRef.current === 'listening') {
+          // Listening ended without any result: close rather than wait for a tap.
           melo('window.melo.setListening(false);');
           go('idle');
+          close();
         }
       }),
-    [melo, navigation, say, startListening, understand],
+    [close, melo, sayAndClose, startListening, understand],
   );
 
   // Never leave the microphone on after leaving (his answer may finish over the next screen).
@@ -414,7 +429,7 @@ export function TalkToMeloScreen() {
           >
             <Icon name={listening ? 'check' : 'mic'} size={30} color={listening ? colors.onPrimary : brand.champagneLight} />
           </Pressable>
-          <Text style={t.caption}>{busy ? copy.thinking : listening ? (lang === 'te' ? 'అయిపోతే నొక్కండి' : 'Tap when you’re done') : lang === 'te' ? 'మాట్లాడటానికి నొక్కండి' : 'Tap to talk'}</Text>
+          <Text style={t.caption}>{busy ? copy.thinking : listening ? (lang === 'te' ? 'వింటున్నాను…' : 'Listening…') : lang === 'te' ? 'మాట్లాడటానికి నొక్కండి' : 'Tap to talk'}</Text>
         </View>
       </View>
     </SafeAreaView>
