@@ -38,11 +38,22 @@ Response 200
                 | "settings"          notifications, alarms, sound, theme, language, Melo on Home,
                                       public profile/privacy, log out (only opens Settings)
                 | "why_memo" | "change_password" | "delete_account" | "wallet" | "whatsapp_plan"
-                | "new_goal" | "new_reminder"   wants to create one but said nothing more
-                | "new_note"                    write a Vault note / diary / voice note
-                | "goal",                       one existing goal, named by `query`
-        "query": str | null               only for "goal": words of the goal's name (<= 80 chars),
-                                          for the app to match against the person's goals
+                | "new_reminder"      reminder editor; `text` = what to be reminded about
+                                      (said without a time), else null
+                | "new_goal"          goal editor; `text` = the goal's name (said without a
+                                      length or habits), else null
+                | "new_note"          Vault note editor; `text` = the note content as said
+                                      (without the command words), else null
+                | "new_habit"         add a daily habit to a goal; `text` = the habit,
+                                      `query` = words of the goal's name; each null if not said
+                | "goal",             one existing goal, named by `query`
+        "query": str | null,              only for "goal" and "new_habit": words of a goal's name
+                                          (<= 80 chars) for the app to match against the
+                                          person's goals
+        "text": str | null                only for new_reminder / new_goal / new_note / new_habit:
+                                          what to fill in the editor (<= 500 chars, trimmed).
+                                          Titles start with a capital (reminder <= 200,
+                                          goal <= 80, habit <= 60); note text is left as said
       } | null,
       "reply": str,                       one short sentence for Melo to say, in `lang`
                                           (Telugu script for "te")
@@ -52,18 +63,23 @@ Response 200
 Errors: 401 without a valid token, 422 for a bad body, 429 over the limit
 (20 a minute, 200 a day per account; Retry-After header).
 
-Which wins: a reminder or goal said with details (a title and/or a time)
-is a draft, even if it mentions a screen ("remind me to change my password
-tomorrow at 9 am" is a reminder). Account and money asks (delete account,
-log out, change password, wallet, WhatsApp plan) are only ever "navigate".
-A bare "add a reminder" / "create a goal" opens new_reminder / new_goal; a
-time with nothing to do ("remind me tomorrow") is a draft titled "Reminder"
-("రిమైండర్" in Telugu).
+Which wins: a reminder said with a time, or a goal said with a length or
+habits (or "every day"), is a draft, even if it mentions a screen ("remind
+me to change my password tomorrow at 9 am" is a reminder). Said without
+those details, it opens new_reminder / new_goal with `text` filled in
+("remind me to call mom", "create a goal learn guitar"). Account and money
+asks (delete account, log out, change password, wallet, WhatsApp plan) are
+only ever "navigate". A time with nothing to do ("remind me tomorrow") is a
+draft titled "Reminder" ("రిమైండర్" in Telugu).
 
 Time rules: a time without a date that has already passed today means
 tomorrow; "tomorrow" without a time means 09:00; "in 2 hours" counts from
-`now`; a reminder with no time at all is set an hour from `now` (on a
-5-minute mark) so the person can adjust it on the confirm screen.
+`now`.
+
+Speed: a short, plain "open X" (no time, nothing to fill in) is answered by
+the rules parser at once, without Gemini. Gemini gets at most ~6 seconds
+(thinking off); slower, failing or invalid answers fall back to the rules
+parser.
 """
 
 from fastapi import APIRouter, Depends

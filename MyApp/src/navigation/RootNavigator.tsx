@@ -96,18 +96,20 @@ export type RootStackParamList = {
   ForgotPassword: undefined;
   ResetPassword: { email?: string } | undefined;
   Main: NavigatorScreenParams<MainTabParamList> | undefined;
-  /** `created`: just made in the editor, so open ready to add the first task. */
-  TrackDetail: { trackId: string; created?: boolean };
-  TrackEditor: { trackId?: string } | undefined;
+  /** `created`: just made in the editor, so open ready to add the first task. `habit`: open the add-habit sheet with this name (said to Melo). */
+  TrackDetail: { trackId: string; created?: boolean; habit?: string };
+  /** name/start/end/habits: a new goal filled in from what the user said to Melo. */
+  TrackEditor: { trackId?: string; name?: string; start?: string; end?: string; habits?: string[] } | undefined;
   Consistency: undefined;
   Achievements: undefined;
   News: undefined;
   NewsArticle: { url: string; source: string };
-  /** Talk to Melo: add a goal or a reminder by voice. */
-  /** autoStart: Melo was called by voice ("Hey Melo"), so he starts listening right away. */
+  /** Talk to Melo: add a goal or a reminder by voice, or open any screen. autoStart: Melo was called by voice ("Hey Melo"), so he starts listening right away. */
   TalkToMelo: { autoStart?: boolean } | undefined;
-  ReminderEditor: { reminderId?: string; date?: string } | undefined;
-  VaultEntry: { entryId?: string; folder?: string } | undefined;
+  /** title/time ('HH:MM:00')/repeat: a new reminder filled in from what the user said to Melo. */
+  ReminderEditor: { reminderId?: string; date?: string; title?: string; time?: string; repeat?: 'NONE' | 'DAILY' | 'WEEKLY' } | undefined;
+  /** text: a new note filled in from what the user said to Melo. */
+  VaultEntry: { entryId?: string; folder?: string; text?: string } | undefined;
   Discover: undefined;
   Settings: undefined;
   WhyMemo: undefined;
@@ -444,7 +446,7 @@ export function RootNavigator() {
           <RootStack.Screen name="Consistency" component={ConsistencyScreen} options={{ animation: 'slide_from_left' }} />
           <RootStack.Screen name="Achievements" component={AchievementsScreen} options={{ animation: 'slide_from_right' }} />
           <RootStack.Screen name="News" component={NewsScreen} options={{ animation: 'slide_from_right' }} />
-          <RootStack.Screen name="TalkToMelo" component={TalkToMeloScreen} options={{ animation: 'slide_from_bottom' }} />
+          <RootStack.Screen name="TalkToMelo" component={TalkToMeloScreen} options={{ animation: 'fade_from_bottom' }} />
           <RootStack.Screen name="NewsArticle" component={NewsArticleScreen} options={{ animation: 'slide_from_right' }} />
           <RootStack.Screen name="ReminderEditor" component={ReminderEditorScreen} options={{ animation: 'slide_from_bottom' }} />
           <RootStack.Screen name="VaultEntry" component={VaultEntryScreen} options={{ animation: 'slide_from_bottom' }} />

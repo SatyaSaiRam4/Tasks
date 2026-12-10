@@ -88,10 +88,10 @@ def test_twenty_four_hour_clock_and_every_day():
     assert "every day at 8 AM" in r.reply
 
 
-def test_no_time_is_an_hour_from_now():
+def test_no_time_opens_the_reminder_editor_filled_in():
     r = at("remind me to stretch")
-    assert r.reminder.title == "Stretch"
-    assert r.reminder.remind_at.isoformat() == "2026-12-10T19:05:00+05:30"
+    assert r.intent == "navigate" and r.reminder is None
+    assert (r.navigate.screen, r.navigate.query, r.navigate.text) == ("new_reminder", None, "Stretch")
 
 
 def test_keeps_the_phones_offset():
@@ -109,7 +109,7 @@ def test_romanized_telugu_mix():
 
 
 def test_goals():
-    r = at("add goal read more books")
+    r = at("add goal read more books for a month")
     assert r.intent == "goal" and r.reminder is None
     assert (r.goal.title, r.goal.days, r.goal.habits) == ("Read more books", 30, [])
     assert r.goal.start_date.isoformat() == "2026-12-10" and r.goal.end_date.isoformat() == "2027-01-08"
@@ -448,7 +448,7 @@ def test_endpoint_navigate_shape(client, auth):
     body = res.json()
     assert res.status_code == 200
     assert body["intent"] == "navigate" and body["reminder"] is None and body["goal"] is None
-    assert body["navigate"] == {"screen": "goal", "query": "fitness"}
+    assert body["navigate"] == {"screen": "goal", "query": "fitness", "text": None}
     res = client.post(API, json={"text": "remind me to call Amma at 7 pm", "now": NOW_ISO}, headers=auth)
     assert res.json()["navigate"] is None
 
@@ -465,25 +465,29 @@ def test_gemini_navigate(gemini):
 
 def test_gemini_navigate_to_one_goal(gemini):
     gemini.response = httpx.Response(200, json=gemini_reply({"intent": "navigate", "screen": "goal", "query": " fitness "}))
-    r = service.parse("open my fitness goal", NOW, "en")
+    r = service.parse("could you take me to the goal about getting fit", NOW, "en")
     assert r.source == "ai" and r.navigate.screen == "goal" and r.navigate.query == "fitness"
+    assert r.navigate.text is None
     gemini.response = httpx.Response(200, json=gemini_reply({"intent": "navigate", "screen": "goal", "query": ""}))
-    assert service.parse("open my goal", NOW, "en").navigate.screen == "goals"
+    assert service.parse("could you take me to the goal I made last week", NOW, "en").navigate.screen == "goals"
 
 
 def test_gemini_invalid_screen_falls_back_to_rules(gemini):
     gemini.response = httpx.Response(200, json=gemini_reply({"intent": "navigate", "screen": "admin_panel"}))
-    r = service.parse("open settings", NOW, "en")
+    words = "I would like to change how my notifications sound please"
+    r = service.parse(words, NOW, "en")
+    assert len(gemini.requests) == 1  # Gemini was asked, and its answer refused
     assert r.source == "rules" and r.navigate.screen == "settings"
     gemini.response = httpx.Response(200, json=gemini_reply({"intent": "navigate"}))
-    assert service.parse("open settings", NOW, "en").source == "rules"
+    assert service.parse(words, NOW, "en").source == "rules"
 
 
 def test_gemini_draft_for_risky_ask_is_rejected(gemini):
     gemini.response = httpx.Response(
         200, json=gemini_reply({"intent": "reminder", "title": "Delete account", "remind_at": "2026-12-10T19:00:00+05:30"})
     )
-    r = service.parse("delete my account", NOW, "en")
+    r = service.parse("I really want to delete my account right now please", NOW, "en")
+    assert len(gemini.requests) == 1
     assert r.source == "rules" and r.intent == "navigate" and r.navigate.screen == "delete_account"
     # ...but a reminder said as one is fine.
     gemini.response = httpx.Response(
@@ -491,3 +495,160 @@ def test_gemini_draft_for_risky_ask_is_rejected(gemini):
     )
     r = service.parse("remind me to change password tomorrow 9am", NOW, "en")
     assert r.source == "ai" and r.intent == "reminder"
+
+
+# ---------------------------------------------------------------------------
+# Editors opened with what was said filled in
+# ---------------------------------------------------------------------------
+
+
+def nav(text, lang="en"):
+    r = at(text, lang)
+    assert r.intent == "navigate" and r.reminder is None and r.goal is None, (text, r)
+    return r.navigate.screen, r.navigate.query, r.navigate.text
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("remind me to call mom", ("new_reminder", None, "Call mom")),
+        ("set a reminder to pay rent", ("new_reminder", None, "Pay rent")),
+        ("add a reminder", ("new_reminder", None, None)),
+        ("create a goal learn guitar", ("new_goal", None, "Learn guitar")),
+        ("my goal is to run 5k", ("new_goal", None, "Run 5k")),
+        ("create a goal", ("new_goal", None, None)),
+        ("write a note buy milk and eggs", ("new_note", None, "buy milk and eggs")),
+        ("note: call the bank", ("new_note", None, "call the bank")),
+        ("add to my diary today was great", ("new_note", None, "today was great")),
+        ("take a note that says Ravi owes me 500", ("new_note", None, "Ravi owes me 500")),
+        ("new note", ("new_note", None, None)),
+        ("add habit drink water to my fitness goal", ("new_habit", "fitness", "Drink water")),
+        ("add drink water to my fitness goal", ("new_habit", "fitness", "Drink water")),
+        ("add drink water as a habit", ("new_habit", None, "Drink water")),
+        ("add a habit to my fitness goal", ("new_habit", "fitness", None)),
+        ("add a habit", ("new_habit", None, None)),
+        ("open settings", ("settings", None, None)),
+    ],
+)
+def test_prefill_text_english(text, expected):
+    assert nav(text) == expected
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("amma ki call cheyyamani gurthu cheyyi", ("new_reminder", None, "Amma ki call cheyyamani")),
+        ("vault lo note raayi paalu konali", ("new_note", None, "paalu konali")),
+        ("paalu konali ani note raayi", ("new_note", None, "paalu konali")),
+        ("నోట్ రాయి పాలు కొనాలి", ("new_note", None, "పాలు కొనాలి")),
+        ("డైరీలో ఈ రోజు బాగుంది అని రాయి", ("new_note", None, "ఈ రోజు బాగుంది")),
+        ("fitness goal lo drink water habit add cheyyi", ("new_habit", "fitness", "Drink water")),
+        ("kotha habit pettu", ("new_habit", None, None)),
+        ("ఫిట్నెస్ లక్ష్యంలో నీళ్ళు తాగడం అలవాటు చేర్చు", ("new_habit", "ఫిట్నెస్", "నీళ్ళు తాగడం")),
+        ("కొత్త అలవాటు పెట్టు", ("new_habit", None, None)),
+    ],
+)
+def test_prefill_text_telugu(text, expected):
+    assert nav(text, "te") == expected
+
+
+def test_details_still_make_drafts():
+    assert at("remind me to call mom at 7 pm").intent == "reminder"
+    g = at("create a goal learn guitar for 3 weeks")
+    assert g.intent == "goal" and g.goal.days == 21 and g.navigate is None
+
+
+def test_prefill_replies():
+    assert at("remind me to call mom").reply == "Here's your reminder, pick a time and save."
+    assert at("create a goal learn guitar").reply == "Here's your new goal, check it and save."
+    assert at("write a note buy milk").reply == "I've filled in your note, check it and save."
+    assert at("add habit drink water to my fitness goal").reply == 'Here\'s your habit for "fitness", check it and save.'
+    assert at("add a habit").reply == "Let's add a new habit."
+    assert at("add a reminder").reply == "Let's set a new reminder."
+    for text in ("remind me to call mom", "write a note buy milk", "add habit drink water", "create a goal learn guitar"):
+        assert any("\u0c00" <= ch <= "\u0c7f" for ch in at(text, "te").reply), text
+
+
+def test_endpoint_prefill_shape(client, auth):
+    res = client.post(API, json={"text": "add habit drink water to my fitness goal", "now": NOW_ISO}, headers=auth)
+    assert res.status_code == 200
+    body = res.json()
+    assert body["intent"] == "navigate" and body["reminder"] is None and body["goal"] is None
+    assert body["navigate"] == {"screen": "new_habit", "query": "fitness", "text": "Drink water"}
+
+
+def test_gemini_request_turns_thinking_off_and_knows_the_new_fields(gemini):
+    gemini.response = httpx.Response(200, json=gemini_reply({"intent": "unknown"}))
+    service.parse("tell me a joke", NOW, "en")
+    body = json.loads(gemini.requests[0].content)
+    assert body["generationConfig"]["thinkingConfig"] == {"thinkingBudget": 0}
+    props = body["generationConfig"]["responseSchema"]["properties"]
+    assert "text" in props and "new_habit" in props["screen"]["enum"]
+    assert "new_habit" in body["systemInstruction"]["parts"][0]["text"]
+
+
+@pytest.mark.parametrize("text", ["open settings", "change my password", "my badges", "add a reminder", "వార్తలు"])
+def test_plain_navigation_skips_gemini(gemini, text):
+    gemini.response = httpx.Response(200, json=gemini_reply({"intent": "unknown"}))
+    r = service.parse(text, NOW, "en")
+    assert r.intent == "navigate" and r.source == "rules"
+    assert gemini.requests == []
+
+
+@pytest.mark.parametrize(
+    "text", ["remind me to call mom", "write a note buy milk", "add habit drink water to my fitness goal", "news at 7 pm"]
+)
+def test_content_or_time_still_goes_to_gemini(gemini, text):
+    gemini.response = httpx.Response(200, json=gemini_reply({"intent": "unknown"}))
+    service.parse(text, NOW, "en")
+    assert len(gemini.requests) == 1
+
+
+def test_gemini_prefill_paths(gemini):
+    cases = [
+        (
+            {"intent": "navigate", "screen": "new_note", "text": "  buy milk and eggs  ", "query": "x"},
+            ("new_note", None, "buy milk and eggs"),
+        ),
+        ({"intent": "navigate", "screen": "new_habit", "text": "drink water", "query": "fitness"}, ("new_habit", "fitness", "Drink water")),
+        ({"intent": "navigate", "screen": "new_goal", "text": "learn guitar"}, ("new_goal", None, "Learn guitar")),
+        ({"intent": "navigate", "screen": "settings", "text": "should be dropped", "query": "x"}, ("settings", None, None)),
+        # A reminder without a time, or a goal without details, opens the editor filled in.
+        ({"intent": "reminder", "title": "call mom"}, ("new_reminder", None, "Call mom")),
+        ({"intent": "goal", "title": "learn guitar"}, ("new_goal", None, "Learn guitar")),
+    ]
+    for model, expected in cases:
+        gemini.response = httpx.Response(200, json=gemini_reply(model))
+        r = service.parse("amma ki call cheyyali ani cheppu, guitar kuda nerchukovali", NOW, "en")
+        assert r.source == "ai" and r.intent == "navigate", model
+        assert (r.navigate.screen, r.navigate.query, r.navigate.text) == expected, model
+
+
+def test_gemini_long_note_is_cut_to_500(gemini):
+    gemini.response = httpx.Response(200, json=gemini_reply({"intent": "navigate", "screen": "new_note", "text": "a" * 900}))
+    r = service.parse("write a note about everything that happened today at work", NOW, "en")
+    assert r.source == "ai" and len(r.navigate.text) == 500
+
+
+def test_slow_gemini_falls_back_to_rules(gemini, monkeypatch):
+    import threading
+
+    release = threading.Event()
+
+    def slow(request):
+        gemini.requests.append(request)
+        release.wait(5)
+        return httpx.Response(200, json=gemini_reply({"intent": "unknown"}))
+
+    monkeypatch.setattr(service, "GEMINI_DEADLINE", 0.2)
+    monkeypatch.setattr(service, "_transport", httpx.MockTransport(slow))
+    try:
+        r = service.parse("remind me to call Amma at 7 pm", NOW, "en")
+    finally:
+        release.set()
+    assert r.source == "rules" and r.intent == "reminder"
+
+
+def test_gemini_timeout_is_short():
+    assert service.GEMINI_DEADLINE <= 6.0
+    assert service.GEMINI_TIMEOUT.read <= 6.0 and service.GEMINI_TIMEOUT.connect <= 3.0

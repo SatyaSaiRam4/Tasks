@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -25,6 +25,7 @@ import {
   useListVaultEntriesQuery,
 } from '../vaultApi';
 import type { RootStackParamList } from '../../../navigation/RootNavigator';
+import { takePendingNote } from '../../assistant/assistantNav';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
@@ -66,6 +67,11 @@ function dayHeading(key: string, todayKey: string) {
  */
 function UnlockedVault() {
   const navigation = useNavigation<Nav>();
+  // A note said to Melo while the Vault was locked opens once it's unlocked.
+  useEffect(() => {
+    const note = takePendingNote();
+    if (note) navigation.navigate('VaultEntry', note.text ? { text: note.text } : undefined);
+  }, [navigation]);
   const dispatch = useAppDispatch();
   const { gutter } = useLayout();
   const todayKey = toDateKey(new Date());

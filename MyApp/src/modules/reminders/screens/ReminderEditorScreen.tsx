@@ -111,16 +111,16 @@ export function ReminderEditorScreen() {
   const [remove, { isLoading: deleting }] = useDeleteReminderMutation();
 
   const todayKey = toDateKey(new Date());
-  const [title, setTitle] = useState('');
+  const [title, setTitle] = useState(params?.title ?? '');
   const [note, setNote] = useState('');
   const [day, setDay] = useState(params?.date && params.date >= todayKey ? params.date : todayKey);
-  const [time, setTime] = useState<string | null>(params?.date && params.date > todayKey ? '09:00:00' : defaultTime());
+  const [time, setTime] = useState<string | null>(params?.time ?? (params?.date && params.date > todayKey ? '09:00:00' : defaultTime()));
   const [whatsapp, setWhatsapp] = useState(false);
   // Shown when WhatsApp is offered, or when this reminder already has a number.
   const [hadWhatsapp, setHadWhatsapp] = useState(false);
   const [waStatus, setWaStatus] = useState<ContactStatus>('NONE');
   const [alarm, setAlarm] = useState(false);
-  const [repeat, setRepeat] = useState<Repeat>('NONE');
+  const [repeat, setRepeat] = useState<Repeat>(params?.repeat ?? 'NONE');
   const [number, setNumber] = useState('');
   const [alarmPrompt, setAlarmPrompt] = useState<Prompt | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);

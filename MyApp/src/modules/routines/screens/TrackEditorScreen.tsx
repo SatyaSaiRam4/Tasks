@@ -16,7 +16,7 @@ import { Skeleton } from '../../../components/Feedback';
 import { getErrorMessage } from '../../../utils/apiError';
 import { addDays, diffDays, fromDateKey, toDateKey } from '../../../utils/date';
 import { useGetStreakQuery } from '../../streaks/streaksApi';
-import { useCreateTrackMutation, useGetTrackQuery, useUpdateTrackMutation } from '../routinesApi';
+import { useCreateActionMutation, useCreateTrackMutation, useGetTrackQuery, useUpdateTrackMutation } from '../routinesApi';
 import type { RootStackParamList } from '../../../navigation/RootNavigator';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
@@ -31,17 +31,21 @@ const LENGTHS = [7, 21, 30, 90];
  */
 export function TrackEditorScreen() {
   const navigation = useNavigation<Nav>();
-  const trackId = useRoute<RouteProp<RootStackParamList, 'TrackEditor'>>().params?.trackId;
+  const params = useRoute<RouteProp<RootStackParamList, 'TrackEditor'>>().params;
+  const trackId = params?.trackId;
+  // Daily habits Melo heard; they're added with the goal.
+  const habits = trackId ? [] : (params?.habits ?? []);
   const editing = Boolean(trackId);
   const existing = useGetTrackQuery(trackId ?? '', { skip: !trackId });
   const streak = useGetStreakQuery();
   const today = streak.data?.today.date ?? toDateKey(new Date());
   const [create, { isLoading: creating }] = useCreateTrackMutation();
   const [update, { isLoading: updating }] = useUpdateTrackMutation();
+  const [createAction, { isLoading: addingHabits }] = useCreateActionMutation();
 
-  const [name, setName] = useState('');
-  const [start, setStart] = useState<string>(today);
-  const [end, setEnd] = useState<string>(toDateKey(addDays(fromDateKey(today), 29)));
+  const [name, setName] = useState(params?.name ?? '');
+  const [start, setStart] = useState<string>(params?.start ?? today);
+  const [end, setEnd] = useState<string>(params?.end ?? toDateKey(addDays(fromDateKey(params?.start ?? today), 29)));
   const [error, setError] = useState<string | null>(null);
   const [confirmDates, setConfirmDates] = useState(false);
 
@@ -71,8 +75,11 @@ export function TrackEditorScreen() {
         navigation.goBack();
       } else {
         const tr = await create(body).unwrap();
+        for (const habit of habits) {
+          await createAction({ trackId: tr.id, title: habit, repeat_type: 'DAILY', end_date: end }).unwrap();
+        }
         // Step 2 happens on the goal itself: it opens ready to add habits.
-        navigation.replace('TrackDetail', { trackId: tr.id, created: true });
+        navigation.replace('TrackDetail', { trackId: tr.id, created: habits.length === 0 });
       }
     } catch (err) {
       setError(getErrorMessage(err, 'Could not save this goal.'));
@@ -121,7 +128,12 @@ export function TrackEditorScreen() {
       </View>
       {days > 0 ? <Text style={styles.duration}>{days === 1 ? '1 day' : `${days} days`}</Text> : null}
 
-      {editing ? null : (
+      {editing ? null : habits.length ? (
+        <View style={styles.next}>
+          <Icon name="list" size={16} color={colors.gold} />
+          <Text style={[t.caption, styles.flex]}>Daily habits added with it: {habits.join(', ')}</Text>
+        </View>
+      ) : (
         <View style={styles.next}>
           <Icon name="list" size={16} color={colors.gold} />
           <Text style={[t.caption, styles.flex]}>Next, you’ll add the daily habits for this goal.</Text>
@@ -129,7 +141,7 @@ export function TrackEditorScreen() {
       )}
 
       {error ? <Text style={styles.error}>{error}</Text> : null}
-      <Button label={editing ? 'Save changes' : 'Create goal · next: habits'} onPress={save} loading={creating || updating} size="lg" />
+      <Button label={editing ? 'Save changes' : 'Create goal · next: habits'} onPress={save} loading={creating || updating || addingHabits} size="lg" />
 
       <ConfirmSheet
         visible={confirmDates}
