@@ -1,4 +1,5 @@
 import { localNowIso } from '../src/modules/assistant/assistantApi';
+import { findGoal } from '../src/modules/assistant/assistantNav';
 
 describe('Talk to Melo', () => {
   it('sends the phone time with its UTC offset, which the server needs', () => {
@@ -12,5 +13,19 @@ describe('Talk to Melo', () => {
     expect(iso.endsWith(`${sign}${hh}:${mm}`)).toBe(true);
     // And it parses back to the same moment.
     expect(new Date(iso).getTime()).toBe(new Date(2026, 11, 10, 18, 5, 9).getTime());
+  });
+
+  it('finds the goal the user named, and nothing when no goal is close', () => {
+    const goals = [
+      { id: '1', name: 'Get fit in 30 days' },
+      { id: '2', name: 'Read 12 books' },
+      { id: '3', name: 'Fitness morning walk' },
+    ];
+    expect(findGoal(goals, 'books')?.id).toBe('2');
+    expect(findGoal(goals, 'my reading goal')?.id).toBe('2');
+    expect(findGoal(goals, 'fitness')?.id).toBe('3');
+    expect(findGoal(goals, 'guitar')).toBeNull();
+    expect(findGoal(goals, 'my goal')).toBeNull();
+    expect(findGoal([], 'fitness')).toBeNull();
   });
 });

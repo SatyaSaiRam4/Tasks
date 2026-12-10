@@ -1,13 +1,16 @@
 import { baseApi } from '../../api/baseApi';
 import type { VoiceLang } from './voice';
+import type { AssistantScreen } from './assistantNav';
 
 /** What Melo understood from what the user said. Nothing is saved until they say yes. */
 export interface AssistantDraft {
-  intent: 'reminder' | 'goal' | 'unknown';
+  intent: 'reminder' | 'goal' | 'navigate' | 'unknown';
   /** Ready for POST /reminders as is. */
   reminder: { title: string; remind_at: string; repeat: 'NONE' | 'DAILY' | 'WEEKLY' } | null;
   /** A goal is a track ({ name: title, start_date, end_date }); each habit becomes a daily task. */
   goal: { title: string; days: number; start_date: string; end_date: string; habits: string[] } | null;
+  /** A screen to open (risky ones like delete account only open; the user confirms there). query: words of a goal's name, for screen 'goal'. */
+  navigate: { screen: AssistantScreen; query: string | null } | null;
   /** One short sentence Melo says back, in the user's language. */
   reply: string;
   source: 'ai' | 'rules';

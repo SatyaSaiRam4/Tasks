@@ -65,6 +65,9 @@ import { usePhotoActions } from '../../users/usePhotoActions';
 import { useGoPublic } from '../../users/GoPublic';
 import type { RootStackParamList } from '../../../navigation/RootNavigator';
 import { PLAN_PURCHASE_ENABLED, WHATSAPP_REMINDERS_ENABLED } from '../../../config/env';
+import { voice } from '../../assistant/voice';
+import { wakeSupported } from '../../assistant/wake';
+import { useWakeSetting } from '../../assistant/wakeSetting';
 
 /** Opens one of Memo's public pages (privacy, terms…) in the browser. */
 const openPage = (path: string) => () => {
@@ -82,6 +85,7 @@ const AUTOLOCK = [
 ];
 
 export function SettingsScreen() {
+  const [wakeSetting, setWakeSetting] = useWakeSetting();
   const navigation = useNavigation<Nav>();
   const me = useGetMeQuery();
   const photoActions = usePhotoActions();
@@ -421,6 +425,23 @@ export function SettingsScreen() {
       <SectionHeader title="Melo" />
       <ListGroup>
         {toggle('satya_enabled', 'Melo on Home', 'Short tips from your guide', false, 'sparkles')}
+        {wakeSupported ? (
+          <ListRow
+            icon="mic"
+            title="Wake me with “Hey Melo”"
+            subtitle="Listens on your phone only, while Memo is open"
+            right={
+              <Toggle
+                value={wakeSetting === 'on'}
+                onChange={async v => {
+                  if (v && !(await voice.askMic())) return;
+                  setWakeSetting(v ? 'on' : 'off');
+                }}
+                accessibilityLabel="Wake Melo with Hey Melo"
+              />
+            }
+          />
+        ) : null}
         <ListRow
           icon="play"
           title="Replay tour"
