@@ -47,8 +47,8 @@ beforeEach(() => {
 afterEach(() => jest.restoreAllMocks());
 
 it('lists both production servers', () => {
-  expect(API_ORIGINS).toEqual(['https://tasks-wvlv.onrender.com', 'https://tasks-singapore.onrender.com']);
-  expect(apiBaseUrl(0)).toBe('https://tasks-wvlv.onrender.com/api/v1');
+  expect(API_ORIGINS).toEqual(['https://memo-3d4p.onrender.com', 'https://tasks-singapore.onrender.com']);
+  expect(apiBaseUrl(0)).toBe('https://memo-3d4p.onrender.com/api/v1');
 });
 
 it('moves to the other server when one is suspended, and stays there', async () => {

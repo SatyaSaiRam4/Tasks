@@ -27,4 +27,4 @@ Status: **COMPLETE** (templates).
 5. **Please stay opted in for 14 days**, even if you stop using it every day.
 6. Send feedback with the [form](test-feedback.md#feedback-form). Never send passwords or PINs.
 
-Privacy note for testers: the app is in testing; it uses the same servers as the public version. The privacy policy is at https://tasks-wvlv.onrender.com/privacy.
+Privacy note for testers: the app is in testing; it uses the same servers as the public version. The privacy policy is at https://memo-3d4p.onrender.com/privacy.

@@ -4,7 +4,7 @@
 #
 # Repository secrets (Settings → Secrets and variables → Actions):
 #   API_URL         e.g. https://tasks-singapore.onrender.com
-#   API_URL_BACKUP  e.g. https://tasks-wvlv.onrender.com (optional)
+#   API_URL_BACKUP  e.g. https://memo-3d4p.onrender.com (optional)
 #   CRON_SECRET     the same value as CRON_SECRET on the servers
 # Both servers share the database, so the cleanup runs once, on the first
 # that answers.

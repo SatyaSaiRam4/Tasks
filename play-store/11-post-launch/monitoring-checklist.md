@@ -9,7 +9,7 @@ Status: **NOT APPLICABLE** until launch; set up the monitor (item 4) before.
 | 1 | Crash rate and ANR rate | Play Console → Quality → **Android vitals** | Below Google's bad-behaviour thresholds (user-perceived crash rate < 1.09%, ANR < 0.47%; **verify current values** in Play Console) |
 | 2 | Ratings and reviews | Play Console → Ratings and reviews | Reply to every 1–3 star review within a few days |
 | 3 | Pre-launch report for each new build | Quality → Pre-launch report | No crashes, no accessibility blockers you can't explain |
-| 4 | Server up | UptimeRobot (free) on `https://tasks-wvlv.onrender.com/health/ready` and the Singapore one | Alerts by email when down. **Not set up yet** |
+| 4 | Server up | UptimeRobot (free) on `https://memo-3d4p.onrender.com/health/ready` and the Singapore one | Alerts by email when down. **Not set up yet** |
 | 5 | Render logs | Render → service → Logs | No repeated 500s; reminder worker running |
 | 6 | Render free hours | Render → Billing/usage | 750 h/month per account (one always-on service fits) |
 | 7 | Database size | Supabase → Reports / Database | < 400 MB of the 500 MB free quota |

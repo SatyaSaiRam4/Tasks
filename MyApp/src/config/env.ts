@@ -21,8 +21,8 @@
  *
  * Only public URLs belong here: anything in the app bundle can be read by users.
  */
-// In order of preference: tasks-wvlv is the active one; tasks-singapore is the backup.
-const PRODUCTION_API_ORIGINS = ['https://tasks-wvlv.onrender.com', 'https://tasks-singapore.onrender.com'];
+// In order of preference: memo-3d4p is the active one; tasks-singapore is the backup.
+const PRODUCTION_API_ORIGINS = ['https://memo-3d4p.onrender.com', 'https://tasks-singapore.onrender.com'];
 const LOCAL_API_ORIGIN = 'http://127.0.0.1:8003';
 const USE_LOCAL_API = false;
 

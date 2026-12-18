@@ -18,7 +18,7 @@ function notify() {
   listeners.forEach(l => l());
 }
 
-/** e.g. "https://tasks-wvlv.onrender.com/api/v1". */
+/** e.g. "https://memo-3d4p.onrender.com/api/v1". */
 export function apiBaseUrl(index = current): string {
   return `${API_ORIGINS[index].replace(/\/+$/, '')}${API_PREFIX}`;
 }

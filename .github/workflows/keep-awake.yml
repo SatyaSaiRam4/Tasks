@@ -7,7 +7,7 @@
 #
 # Memo runs the same backend on two Render services (same code, same
 # database); the app uses whichever is up. Repository secrets:
-#   API_URL         e.g. https://tasks-wvlv.onrender.com
+#   API_URL         e.g. https://memo-3d4p.onrender.com
 #   API_URL_BACKUP  another server (optional)
 # The servers are pinged at the same time, each with its own time limits, so
 # a server that's gone (deleted, suspended: Render may hold the connection

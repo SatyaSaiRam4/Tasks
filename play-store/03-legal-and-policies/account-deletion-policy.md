@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Policy text (single source of truth) | [`Backend/app/modules/pages/policies/account-deletion.md`](../../Backend/app/modules/pages/policies/account-deletion.md) |
-| Public page | `https://tasks-wvlv.onrender.com/account/delete` |
+| Public page | `https://memo-3d4p.onrender.com/account/delete` |
 | Status | **IN PROGRESS.** Written and tested locally (8 Dec 2026). **Not live until the backend is deployed** (needs your approval) |
 | In the app | Settings → Account → Delete account (in-app flow); Settings → Legal & support → Contact support |
 

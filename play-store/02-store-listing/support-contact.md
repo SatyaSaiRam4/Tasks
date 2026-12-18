@@ -5,7 +5,7 @@ Status: **MANUAL ACTION REQUIRED** (confirm the address and deploy the support p
 | Play Console field | Value |
 |---|---|
 | Email address (required, public) | The same address as `SUPPORT_EMAIL` on Render. It is already public on the privacy page; it is not repeated in this repository |
-| Website (optional) | `https://tasks-wvlv.onrender.com/support`, live **after** the new pages are deployed |
+| Website (optional) | `https://memo-3d4p.onrender.com/support`, live **after** the new pages are deployed |
 | Phone (optional) | Leave empty |
 
 ## In the app
@@ -14,7 +14,7 @@ Settings → Legal & support → **Contact support** opens `/support`, which sho
 
 ## Checks
 
-- [ ] `SUPPORT_EMAIL` is set on **both** Render services (`tasks-wvlv`, `tasks-singapore`). If it's empty, the pages show a neutral sentence instead of an address.
+- [ ] `SUPPORT_EMAIL` is set on **both** Render services (`memo-3d4p`, `tasks-singapore`). If it's empty, the pages show a neutral sentence instead of an address.
 - [ ] Someone reads that inbox. Google may contact you there, and users send deletion and privacy requests to it.
 - [ ] The same address is entered in Play Console → Store settings.
 

@@ -1,6 +1,6 @@
 # Production environment checklist (Render)
 
-Status: **MANUAL ACTION REQUIRED.** Check on **both** services: `tasks-wvlv` (primary) and `tasks-singapore` (second account, same database). Don't paste values into chat, Git or these docs; only tick the boxes.
+Status: **MANUAL ACTION REQUIRED.** Check on **both** services: `memo-3d4p` (primary) and `tasks-singapore` (second account, same database). Don't paste values into chat, Git or these docs; only tick the boxes.
 
 | Variable | Must be | Why | ☐ wvlv | ☐ singapore |
 |---|---|---|---|---|

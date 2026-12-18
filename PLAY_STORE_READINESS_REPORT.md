@@ -243,7 +243,7 @@ Do these in order. Stop at any failed check.
    `pg_dump --no-owner --format=custom "<session-pooler-url>" -f memo-$(date +%F).dump`
    Store it privately, and check it isn't empty: `pg_restore --list memo-*.dump | head`.
 2. **Back up the secrets.** Copy `VAULT_ENCRYPTION_KEYS` and `JWT_SECRET` from Render into your password manager (losing the Vault keys loses every Vault note).
-3. **Render environment, both services** (`tasks-wvlv`, `tasks-singapore`). Look only; change nothing without approval. The values must be identical on both:
+3. **Render environment, both services** (`memo-3d4p`, `tasks-singapore`). Look only; change nothing without approval. The values must be identical on both:
    - `JWT_SECRET`: 32+ random characters, not the old default.
    - `VAULT_ENCRYPTION_KEYS`: set.
    - An email provider: `BREVO_API_KEY`, `RESEND_API_KEY`, or `SMTP_USER` + `SMTP_PASSWORD`.
@@ -265,7 +265,7 @@ Do these in order. Stop at any failed check.
    - no "Unsafe production configuration", and no "still uses an old default password".
 
 **C. Verify**
-7. `curl -s https://tasks-wvlv.onrender.com/health/ready` and the same for `tasks-singapore`: both ready.
+7. `curl -s https://memo-3d4p.onrender.com/health/ready` and the same for `tasks-singapore`: both ready.
 8. `/docs` and `/openapi.json` return 404 on both.
 9. In Supabase SQL (read-only):
    - `select count(*) filter (where not rowsecurity) from pg_tables where schemaname='public';` returns **0**;
@@ -430,7 +430,7 @@ There are also four P0 items to check yourself:
 | Authentication | Email and password (Argon2 hashes) with a 6-digit email code to verify sign-up; Google Sign-In; JWT access token (30 min) plus a rotating refresh token (30 days); a separate Vault PIN unlock token | `Backend/app/core/security.py`, `Backend/app/modules/auth/`, `Backend/app/modules/vault/router.py:32` |
 | Third parties | MSG91 (WhatsApp), Google Sign-In, Resend/SMTP (email), Open-Meteo (weather, called from the phone), Render (hosting), Supabase (database), Razorpay SDK (bundled, purchase switched off) | `Backend/app/integrations/`, `MyApp/package.json` |
 | Architecture | Phone app → HTTPS JSON API (two identical Render servers with automatic failover in the app) → one Postgres database. Local notifications and alarms are scheduled on the phone (Notifee); the server sends WhatsApp messages from a background worker | `MyApp/src/api/servers.ts`, `Backend/app/workers/reminder_worker.py` |
-| Environments | Development: local API `http://127.0.0.1:8003`, used only when `__DEV__ && USE_LOCAL_API` (currently `false`). Production: `https://tasks-wvlv.onrender.com`, then `https://tasks-singapore.onrender.com` | `MyApp/src/config/env.ts:26-33` |
+| Environments | Development: local API `http://127.0.0.1:8003`, used only when `__DEV__ && USE_LOCAL_API` (currently `false`). Production: `https://memo-3d4p.onrender.com`, then `https://tasks-singapore.onrender.com` | `MyApp/src/config/env.ts:26-33` |
 
 **Implemented features:**
 - **Accounts:** sign-up with email code, login, Google sign-in, forgot/reset password, change password, sign out, sign out everywhere, delete account (in the app and on the web).
@@ -462,8 +462,8 @@ There are also four P0 items to check yourself:
 | 5 | Cleartext HTTP off in release (`usesCleartextTraffic` set per build type by the RN plugin); all production URLs are HTTPS; HTTP redirects to HTTPS (301) | `AndroidManifest.xml:27`, `env.ts` |
 | 6 | `android:allowBackup="false"` (tokens aren't copied into cloud backups) | `AndroidManifest.xml:25` |
 | 7 | Account deletion in the app | `MyApp/src/modules/settings/screens/DeleteAccountScreen.tsx` |
-| 8 | Public account deletion URL `https://tasks-wvlv.onrender.com/account/delete` | `Backend/app/modules/pages/router.py:137` |
-| 9 | Public privacy policy `https://tasks-wvlv.onrender.com/privacy`, linked from Settings | `pages/router.py:55`, `SettingsScreen.tsx` |
+| 8 | Public account deletion URL `https://memo-3d4p.onrender.com/account/delete` | `Backend/app/modules/pages/router.py:137` |
+| 9 | Public privacy policy `https://memo-3d4p.onrender.com/privacy`, linked from Settings | `pages/router.py:55`, `SettingsScreen.tsx` |
 | 10 | Data retention rules exist and run nightly (plans and tasks the day after they end; reminders after 7 days; Vault bin after 30 days; dead sessions and codes; logs after 7 days) | `Backend/app/modules/maintenance/service.py` |
 | 11 | Passwords hashed with Argon2; login and code endpoints rate-limited (24 limits across 6 routers) | `Backend/app/core/security.py:4`, `Backend/app/core/rate_limit.py` |
 | 12 | Every user-data route requires login; admin routes require the ADMIN role at router level; Vault requires login plus a PIN token bound to the same user | `Backend/app/modules/admin/router.py:24`, `vault/router.py:32` |
@@ -680,7 +680,7 @@ There are also four P0 items to check yourself:
 | Feature graphic 1024 × 500 | FAIL | — |
 | Phone screenshots | FAIL | — |
 | Store descriptions, release notes | PASS | `PLAY_STORE.md` |
-| Privacy policy | PASS | `https://tasks-wvlv.onrender.com/privacy` |
+| Privacy policy | PASS | `https://memo-3d4p.onrender.com/privacy` |
 | Terms and conditions | FAIL (optional for Play) | — |
 | Support contact | PASS (Gmail via `SUPPORT_EMAIL`, shown on the privacy page) | Render env |
 
@@ -741,7 +741,7 @@ Checked against the **release** merged manifest (`MyApp/android/app/build/interm
 
 | Item | Status | Notes |
 |---|---|---|
-| Deployment | PASS | Docker on Render; two services (`tasks-wvlv` primary, `tasks-singapore` second account); app fails over automatically |
+| Deployment | PASS | Docker on Render; two services (`memo-3d4p` primary, `tasks-singapore` second account); app fails over automatically |
 | HTTPS | PASS | Render TLS; HTTP → 301 HTTPS |
 | Availability | PASS / WARNING | The server pings itself every 10 minutes (free plan sleep). Free plan: 750 instance hours per account per month (one always-on service fits) |
 | Database config | PASS | Pooled connections; Alembic migrations with an advisory lock |
@@ -898,8 +898,8 @@ All values are in **`PLAY_STORE.md`**. The main ones:
 | Short description | Reminders that ring like alarms, daily plans, streaks and a private PIN vault. |
 | Category | Productivity |
 | Contains ads | No |
-| Privacy policy | `https://tasks-wvlv.onrender.com/privacy` |
-| Account deletion | `https://tasks-wvlv.onrender.com/account/delete` |
+| Privacy policy | `https://memo-3d4p.onrender.com/privacy` |
+| Account deletion | `https://memo-3d4p.onrender.com/account/delete` |
 | Target audience | 13–15, 16–17, 18+ |
 | Content rating | Everyone / PEGI 3 (Users interact) |
 | Full-screen intent | Alarm |
