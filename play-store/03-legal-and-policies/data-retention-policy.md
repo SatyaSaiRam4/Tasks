@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Policy text (single source of truth) | [`Backend/app/modules/pages/policies/data-retention.md`](../../Backend/app/modules/pages/policies/data-retention.md) |
-| Public page | `https://tasks-wvlv.onrender.com/data-retention` |
+| Public page | `https://memo-3d4p.onrender.com/data-retention` |
 | Status | **IN PROGRESS.** Written and tested locally (8 Dec 2026). **Not live until the backend is deployed** (needs your approval) |
 | In the app | Linked from the privacy policy, support page and every policy page's menu |
 

@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Policy text (single source of truth) | [`Backend/app/modules/pages/policies/whatsapp-consent.md`](../../Backend/app/modules/pages/policies/whatsapp-consent.md) |
-| Public page | `https://tasks-wvlv.onrender.com/whatsapp-consent` |
+| Public page | `https://memo-3d4p.onrender.com/whatsapp-consent` |
 | Status | **IN PROGRESS.** Written and tested locally; live after deployment. The **production behaviour it describes is BLOCKED** until the MSG91 webhooks are enabled (RB-04) |
 | In the app | Settings → Legal & support → WhatsApp consent |
 

@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Policy text (single source of truth) | [`Backend/app/modules/pages/policies/community-guidelines.md`](../../Backend/app/modules/pages/policies/community-guidelines.md) |
-| Public page | `https://tasks-wvlv.onrender.com/community-guidelines` |
+| Public page | `https://memo-3d4p.onrender.com/community-guidelines` |
 | Status | **IN PROGRESS.** Written and tested locally (8 Dec 2026). **Not live until the backend is deployed** (needs your approval) |
 | In the app | Settings → Legal & support → Community guidelines |
 

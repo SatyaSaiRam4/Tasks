@@ -566,7 +566,7 @@ source, edit `FEEDS` and run `tests/test_news.py`.
 | Stack | React Native 0.87 (New Architecture, Hermes), React 19, TypeScript, Node ≥ 22.11 |
 | State and data | Redux Toolkit + RTK Query. `src/api/baseApi.ts` adds the tokens, refreshes an expired session once, and locks the Vault if the server says so. Data is kept 5 minutes after a screen closes |
 | On-device cache | `src/api/persistCache.ts` keeps the last data per user (never the Vault or admin data) so screens open instantly and refresh in the background; cleared on logout |
-| Backend URLs | `src/config/env.ts`: release builds use **two** servers, `https://tasks-wvlv.onrender.com` (preferred) and `https://tasks-singapore.onrender.com` (backup) (same code, same database), and `src/api/servers.ts` picks whichever is up (see [10.1](#101-backend-on-render)); debug builds use the local address when `USE_LOCAL_API` is true |
+| Backend URLs | `src/config/env.ts`: release builds use **two** servers, `https://memo-3d4p.onrender.com` (preferred) and `https://tasks-singapore.onrender.com` (backup) (same code, same database), and `src/api/servers.ts` picks whichever is up (see [10.1](#101-backend-on-render)); debug builds use the local address when `USE_LOCAL_API` is true |
 | Navigation | `src/navigation/RootNavigator.tsx`: five tabs (Home, Goals, Reminders, Vault, Profile) inside a root stack with the pushed screens (goal detail and editor, reminder editor, Vault note, streak history, find a friend, settings, Why Memo?, wallet, change password, admin) |
 | Layout | Phones: floating tab bar. Tablets: centred tab bar and two columns. Wide windows: a navigation rail |
 | Small phones and big text | Checked down to 320dp wide with the system font at 1.3×. Text stops growing at 1.3× (`src/app/react-native.tsx`; metro.config.js sends the app's `react-native` imports there). Home's goal tiles go one per row below about 360dp |
@@ -926,7 +926,7 @@ number was last answered.
    (or the URL without `?token=` plus a custom header `x-memo-token:
    <MSG91_INBOUND_SECRET>`). Content type JSON. Create. If MSG91 lets you,
    create a **second** webhook the same way with
-   `https://tasks-wvlv.onrender.com/...`, so replies arrive even when one
+   `https://memo-3d4p.onrender.com/...`, so replies arrive even when one
    server is down. Each WhatsApp message is handled once (by its `wamid`,
    kept 7 days in `whatsapp_inbound_seen`), whichever server gets it first.
 4. On Render, set `MSG91_INBOUND_SECRET` to the same long random value.
@@ -1046,7 +1046,7 @@ suspended or down:
 
 | Service | URL |
 |---|---|
-| **tasks-wvlv** (preferred by the app) | `https://tasks-wvlv.onrender.com` |
+| **memo-3d4p** (preferred by the app) | `https://memo-3d4p.onrender.com` |
 | **tasks-singapore** (backup) | `https://tasks-singapore.onrender.com` |
 
 - Region Singapore (close to the database), root directory `Backend`.
@@ -1110,7 +1110,7 @@ backed up **separately**.
 | `.github/workflows/keep-awake.yml` | Every 10 minutes | Pings `/health/ready` on each server so Render's free plan and the database stay awake; passes if at least one answers |
 
 Repository secrets: `API_URL` (`https://tasks-singapore.onrender.com`),
-`API_URL_BACKUP` (`https://tasks-wvlv.onrender.com`, optional) and (cleanup)
+`API_URL_BACKUP` (`https://memo-3d4p.onrender.com`, optional) and (cleanup)
 `CRON_SECRET`. The cleanup runs once, on the first server that answers.
 Leaving `API_URL_BACKUP` unset lets the backup sleep to save free hours (the
 app then waits up to a minute for it to start, only when the main one is
@@ -1217,7 +1217,7 @@ Still to do (outside the code):
 3. **Play Console:** create the app, upload `app-release.aab` (internal
    testing first), turn on Play App Signing.
 4. **App content forms:** privacy policy URL
-   (`https://tasks-wvlv.onrender.com/privacy`), account deletion URL
+   (`https://memo-3d4p.onrender.com/privacy`), account deletion URL
    (`…/account/delete`), Data safety (see below), content rating, target
    audience (not for children), ads: none.
 5. **Permission declarations:** `USE_FULL_SCREEN_INTENT` (alarm reminders

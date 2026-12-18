@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Policy text | Section "Disclaimer" of [`terms.md`](../../Backend/app/modules/pages/policies/terms.md); the short version is in the store listing ("GOOD TO KNOW") and the support page |
-| Public page | `https://tasks-wvlv.onrender.com/terms#disclaimer` |
+| Public page | `https://memo-3d4p.onrender.com/terms#disclaimer` |
 | Status | **IN PROGRESS.** Written; live after deployment |
 
 ## Points covered

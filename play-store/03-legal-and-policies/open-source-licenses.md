@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Notice text (single source of truth) | [`Backend/app/modules/pages/policies/licenses.md`](../../Backend/app/modules/pages/policies/licenses.md) |
-| Public page | `https://tasks-wvlv.onrender.com/licenses` |
+| Public page | `https://memo-3d4p.onrender.com/licenses` |
 | In the app | Settings → Legal & support → Open-source licenses |
 | Status | **IN PROGRESS.** Written from the installed packages on 8 Dec 2026; live after deployment |
 

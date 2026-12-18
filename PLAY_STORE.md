@@ -14,8 +14,8 @@ step outside the code (Play Console, Render, MSG91, Supabase).
 |---|---|
 | Package name | `com.memomelo.app` (can never change after the first upload) |
 | Version | name `2.1`, code `1` (raise the code by 1 for every new upload) |
-| Privacy policy URL | `https://tasks-wvlv.onrender.com/privacy` |
-| Account deletion URL | `https://tasks-wvlv.onrender.com/account/delete` |
+| Privacy policy URL | `https://memo-3d4p.onrender.com/privacy` |
+| Account deletion URL | `https://memo-3d4p.onrender.com/account/delete` |
 | Support email | the Gmail address already shown on your privacy page (`SUPPORT_EMAIL` on Render) |
 
 ---
@@ -110,7 +110,7 @@ Tablet screenshots are optional (only needed to show up for tablets).
 | Tags | Productivity, To-do list, Reminder, Habit tracker (pick up to 5 from Google's list) |
 | Email address | your support Gmail |
 | Phone number | leave empty (optional) |
-| Website | `https://tasks-wvlv.onrender.com/privacy` (optional) |
+| Website | `https://memo-3d4p.onrender.com/privacy` (optional) |
 | External marketing | your choice |
 
 ---
@@ -118,7 +118,7 @@ Tablet screenshots are optional (only needed to show up for tablets).
 ## 4. App content (Policy → App content)
 
 ### Privacy policy
-`https://tasks-wvlv.onrender.com/privacy`
+`https://memo-3d4p.onrender.com/privacy`
 
 ### Ads
 **No, my app does not contain ads.**
@@ -294,13 +294,13 @@ First release (2.1) notes, for reference: Welcome to Memo! • Reminders that ca
 2. **Google sign-in after Play signing:** Play re-signs the app with its own key. Copy the **App signing key SHA-1** from Play Console → Setup → App signing, and add an Android OAuth client for `com.memomelo.app` with that SHA-1 in Google Cloud Console. Without it, "Sign in with Google" fails for everyone who installs from Play.
 3. **APKPure users:** an APKPure install is signed with your upload key and a Play install with Google's key, so a phone can't update from one to the other. They need to uninstall first.
 4. **WhatsApp sending must be on in production for this release** [MANUAL, read-only check unless something is wrong]:
-   1. On **both** Render services (tasks-wvlv, tasks-singapore), `WHATSAPP_SENDING_ENABLED` must be missing or `true`. If you set it to `false` earlier, delete it or set it to `true` (with a redeploy) on both.
+   1. On **both** Render services (memo-3d4p, tasks-singapore), `WHATSAPP_SENDING_ENABLED` must be missing or `true`. If you set it to `false` earlier, delete it or set it to `true` (with a redeploy) on both.
    2. Both services also need `MSG91_AUTH_KEY`, `MSG91_WHATSAPP_INTEGRATED_NUMBER`, the approved template settings (`MSG91_WHATSAPP_TEMPLATE_NAME`, `_NAMESPACE`, `_STYLE`) and `MSG91_INBOUND_SECRET`. Without them nothing is sent.
    3. `WHATSAPP_UNLIMITED` is `true` by default (free, no 3-reminder limit). Keep it: buying the plan is off in this build, so with `false` users would hit a limit they can't lift.
    4. Emergency stop (any time, no new app version): set `WHATSAPP_SENDING_ENABLED=false` on both services. Due reminders are then closed as "not requested" and never sent later; STOP is still recorded. To also hide the option in the app, set `WHATSAPP_REMINDERS_ENABLED = false` in `MyApp/src/config/env.ts` in a new version.
 5. **MSG91 webhooks must be on and YES/STOP tested before submitting**, or nobody's YES reaches Memo and no WhatsApp reminder is ever sent. [MANUAL] Steps:
    1. MSG91 → WhatsApp → Webhook: open each of the two Memo webhooks (inbound messages; delivery reports if you use them).
-   2. Check the URL is `https://tasks-wvlv.onrender.com/api/v1/whatsapp/inbound` (the backup server works too). Prefer sending the token as the header `x-memo-token: <MSG91_INBOUND_SECRET>` instead of `?token=` in the URL.
+   2. Check the URL is `https://memo-3d4p.onrender.com/api/v1/whatsapp/inbound` (the backup server works too). Prefer sending the token as the header `x-memo-token: <MSG91_INBOUND_SECRET>` instead of `?token=` in the URL.
    3. Status **On** → Update.
    4. Test with your own phone: create a reminder for your number, reply **YES**, check it shows as allowed; reply **STOP**, check it shows as stopped.
    5. Because the old token appeared in screenshots, rotate it (with your approval): on both Render services set `MSG91_INBOUND_SECRET` to `NEW,OLD` (both accepted), update MSG91 to the new token, test, then set it to `NEW` only.

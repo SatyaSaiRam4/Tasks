@@ -4,7 +4,7 @@ Where: Play Console → **Policy and programs → App content** (menu names may 
 
 | Question | Recommended answer | Confirmed? |
 |---|---|---|
-| Privacy policy URL | `https://tasks-wvlv.onrender.com/privacy` | **CONFIRMED** (live, public, HTTPS, no sign-in) |
+| Privacy policy URL | `https://memo-3d4p.onrender.com/privacy` | **CONFIRMED** (live, public, HTTPS, no sign-in) |
 
 **Explanation:** Google requires a privacy policy for every app, linked in Play Console *and* inside the app. In the app it's under Settings → Legal & support → Privacy policy, and linked under the sign-up and sign-in buttons.
 

@@ -14,7 +14,7 @@ Definitions used ([Play Help](https://support.google.com/googleplay/android-deve
 | Does your app collect or share any of the required user data types? | **Yes** | CONFIRMED |
 | Is all of the user data collected by your app encrypted in transit? | **Yes** (all server and third-party calls are HTTPS; cleartext is off in release) | CONFIRMED |
 | Which account creation methods does your app support? | **Username and password** and **OAuth** (Sign in with Google) | CONFIRMED |
-| Delete account URL | `https://tasks-wvlv.onrender.com/account/delete` | CONFIRMED |
+| Delete account URL | `https://memo-3d4p.onrender.com/account/delete` | CONFIRMED |
 | Can users request deletion of some data without deleting the account? | **Yes** | CONFIRMED |
 
 ## Step 2 – Data types

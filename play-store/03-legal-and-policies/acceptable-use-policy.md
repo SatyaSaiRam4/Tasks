@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Policy text | Section "Acceptable use" of [`Backend/app/modules/pages/policies/terms.md`](../../Backend/app/modules/pages/policies/terms.md), plus [community-guidelines.md](community-guidelines.md) |
-| Public page | `https://tasks-wvlv.onrender.com/terms#acceptable-use` |
+| Public page | `https://memo-3d4p.onrender.com/terms#acceptable-use` |
 | Status | **IN PROGRESS.** Written; live after deployment |
 
 A separate page isn't needed: Memo's acceptable-use rules are short and belong with the terms that users accept. The community guidelines add the detail for public profiles and WhatsApp.

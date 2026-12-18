@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Policy text (single source of truth) | [`Backend/app/modules/pages/policies/privacy.md`](../../Backend/app/modules/pages/policies/privacy.md) |
-| Public page | `https://tasks-wvlv.onrender.com/privacy` |
+| Public page | `https://memo-3d4p.onrender.com/privacy` |
 | Status | **IN PROGRESS.** Written and tested locally (8 Dec 2026). **Not live until the backend is deployed** (needs your approval) |
 | In the app | Settings → Legal & support → Privacy policy; linked under the sign-up and sign-in buttons |
 

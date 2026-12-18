@@ -26,8 +26,8 @@
 | App category | Productivity | [../01-app-details/app-category-and-tags.md](../01-app-details/app-category-and-tags.md) |
 | Tags | up to 5 (see file) | same |
 | Email | Your support address (= `SUPPORT_EMAIL`) | [../02-store-listing/support-contact.md](../02-store-listing/support-contact.md) |
-| Website | `https://tasks-wvlv.onrender.com/support` (after deployment) | same |
+| Website | `https://memo-3d4p.onrender.com/support` (after deployment) | same |
 
 ## Step 9 – Privacy policy URL (Policy and programs → App content → Privacy policy)
 
-`https://tasks-wvlv.onrender.com/privacy`. File: [../05-app-content/privacy-policy-declaration.md](../05-app-content/privacy-policy-declaration.md)
+`https://memo-3d4p.onrender.com/privacy`. File: [../05-app-content/privacy-policy-declaration.md](../05-app-content/privacy-policy-declaration.md)
